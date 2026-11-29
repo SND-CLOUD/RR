@@ -41,6 +41,9 @@ function parseEngineerReport(reportStr: string, isEditing: boolean = false) {
   };
 }
 
+const toReturnBool = (val: any): boolean =>
+  val === true || val === 1 || val === '1' || String(val).toLowerCase() === 'true';
+
 export function isWarrantyReturnItem(_item?: any): boolean {
   return false;
 }
@@ -413,8 +416,8 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
       report: finalReport,
       technical,
       outcome,
-      isWarrantyReturn: item.isWarrantyReturn !== undefined ? !!item.isWarrantyReturn : false,
-      returnAction: item.returnAction || (item.isWarrantyReturn ? 'approved_linked' : 'normal'),
+      isWarrantyReturn: item.isWarrantyReturn !== undefined ? toReturnBool(item.isWarrantyReturn) : false,
+      returnAction: item.returnAction || (toReturnBool(item.isWarrantyReturn) ? 'approved_linked' : 'normal'),
       linkedOldInvoiceId: item.linkedOldInvoiceId || '',
       linkedOldInvoiceNumber: item.linkedOldInvoiceNumber || '',
       linkedOldItemId: item.linkedOldItemId || '',
@@ -454,7 +457,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
     // Second, check the original items or invoiceItems list
     const originalItem = items.find(i => i.id === itemId) || invoiceItems.find(i => i.id === itemId);
     if (originalItem) {
-      const isWarranty = !!originalItem.isWarrantyReturn || originalItem.returnLinkStatus === 'approved_linked' || isWarrantyReturnItem(originalItem);
+      const isWarranty = toReturnBool(originalItem.isWarrantyReturn) || originalItem.returnLinkStatus === 'approved_linked' || isWarrantyReturnItem(originalItem);
       const initialDecision = (originalItem.subStatus === 'intact' || originalItem.subStatus === 'unrepairable' || originalItem.subStatus === 'repairing') 
         ? originalItem.subStatus 
         : 'repairing';
@@ -498,7 +501,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
 
     if (avItems.length > 0) {
       const firstItem = avItems[0];
-      const isWarranty = !!firstItem.isWarrantyReturn || firstItem.returnLinkStatus === 'approved_linked' || isWarrantyReturnItem(firstItem);
+      const isWarranty = toReturnBool(firstItem.isWarrantyReturn) || firstItem.returnLinkStatus === 'approved_linked' || isWarrantyReturnItem(firstItem);
       if (invoice.status === '22') {
         // Phase 2: pre-fill first item's report & decision from Phase 1 inputs!
         const initialDecision = (firstItem.subStatus === 'intact' || firstItem.subStatus === 'unrepairable' || firstItem.subStatus === 'repairing') 
@@ -549,7 +552,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
       // Show total available quantity of the selected device by default
       item.count = maxCount;
       const foundOriginal = items.find(i => i.id === value) || invoiceItems.find(i => i.id === value);
-      const isWarranty = !!foundOriginal?.isWarrantyReturn || foundOriginal?.returnLinkStatus === 'approved_linked' || isWarrantyReturnItem(foundOriginal);
+      const isWarranty = toReturnBool(foundOriginal?.isWarrantyReturn) || foundOriginal?.returnLinkStatus === 'approved_linked' || isWarrantyReturnItem(foundOriginal);
       item.isWarrantyReturn = isWarranty;
       item.returnAction = isWarranty ? 'approved_linked' : 'normal';
       item.linkedOldInvoiceId = foundOriginal?.linkedOldInvoiceId || '';
@@ -677,7 +680,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
     if (nextAvailableItem) {
       const usedQty = nextItems.reduce((sum, row) => row.id === nextAvailableItem.id ? sum + row.count : sum, 0);
       const remQty = Math.max(0, nextAvailableItem.quantity - usedQty);
-      const isNextWarranty = isWarrantyReturnItem(nextAvailableItem);
+      const isNextWarranty = toReturnBool(nextAvailableItem.isWarrantyReturn) || nextAvailableItem.returnLinkStatus === 'approved_linked' || isWarrantyReturnItem(nextAvailableItem);
 
       if (selectedInvoice && selectedInvoice.status === '22') {
         const latestData = getLatestItemData(nextAvailableItem.id!, nextItems);
@@ -689,7 +692,16 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
             unitCost: latestData.isWarrantyReturn ? 0 : latestData.unitCost,
             cost: latestData.isWarrantyReturn ? 0 : (latestData.unitCost * remQty),
             decision: latestData.decision,
-            isWarrantyReturn: !!latestData.isWarrantyReturn
+            isWarrantyReturn: !!latestData.isWarrantyReturn,
+            returnAction: latestData.isWarrantyReturn ? 'approved_linked' : 'normal',
+            linkedOldInvoiceId: latestData.linkedOldInvoiceId || '',
+            linkedOldInvoiceNumber: latestData.linkedOldInvoiceNumber || '',
+            linkedOldItemId: latestData.linkedOldItemId || '',
+            linkedOldUnitCost: latestData.linkedOldUnitCost || 0,
+            linkedOldCost: latestData.linkedOldCost || 0,
+            linkedOldPartsUsed: latestData.linkedOldPartsUsed || [],
+            linkedOldEngineerReport: latestData.linkedOldEngineerReport || '',
+            linkedOldTechnician: latestData.linkedOldTechnician || ''
           });
         }
       } else {
@@ -700,7 +712,8 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
           unitCost: 0,
           cost: 0,
           decision: 'repairing',
-          isWarrantyReturn: isNextWarranty
+          isWarrantyReturn: isNextWarranty,
+          returnAction: isNextWarranty ? 'approved_linked' : 'normal'
         });
       }
     } else {
@@ -711,7 +724,8 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
         unitCost: 0,
         cost: 0,
         decision: 'repairing',
-        isWarrantyReturn: false
+        isWarrantyReturn: false,
+        returnAction: 'normal'
       });
     }
   };
@@ -733,7 +747,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
     if (availableItem) {
       const usedQty = actionItems.reduce((sum, row) => row.id === availableItem.id ? sum + row.count : sum, 0);
       const remQty = Math.max(0, availableItem.quantity - usedQty);
-      const isAvailWarranty = isWarrantyReturnItem(availableItem);
+      const isAvailWarranty = toReturnBool(availableItem.isWarrantyReturn) || availableItem.returnLinkStatus === 'approved_linked' || isWarrantyReturnItem(availableItem);
 
       if (selectedInvoice && selectedInvoice.status === '22') {
         const latestData = getLatestItemData(availableItem.id!, actionItems);
@@ -745,7 +759,16 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
             unitCost: latestData.isWarrantyReturn ? 0 : latestData.unitCost,
             cost: latestData.isWarrantyReturn ? 0 : (latestData.unitCost * remQty),
             decision: latestData.decision,
-            isWarrantyReturn: !!latestData.isWarrantyReturn
+            isWarrantyReturn: !!latestData.isWarrantyReturn,
+            returnAction: latestData.isWarrantyReturn ? 'approved_linked' : 'normal',
+            linkedOldInvoiceId: latestData.linkedOldInvoiceId || '',
+            linkedOldInvoiceNumber: latestData.linkedOldInvoiceNumber || '',
+            linkedOldItemId: latestData.linkedOldItemId || '',
+            linkedOldUnitCost: latestData.linkedOldUnitCost || 0,
+            linkedOldCost: latestData.linkedOldCost || 0,
+            linkedOldPartsUsed: latestData.linkedOldPartsUsed || [],
+            linkedOldEngineerReport: latestData.linkedOldEngineerReport || '',
+            linkedOldTechnician: latestData.linkedOldTechnician || ''
           });
         }
       } else {
@@ -756,7 +779,8 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
           unitCost: 0,
           cost: 0,
           decision: 'repairing',
-          isWarrantyReturn: isAvailWarranty
+          isWarrantyReturn: isAvailWarranty,
+          returnAction: isAvailWarranty ? 'approved_linked' : 'normal'
         });
       }
     } else {
@@ -767,7 +791,8 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
         unitCost: 0,
         cost: 0,
         decision: 'repairing',
-        isWarrantyReturn: false
+        isWarrantyReturn: false,
+        returnAction: 'normal'
       });
     }
   };
@@ -1762,8 +1787,9 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
                  const selectedItem = items.find(i => i.id === currentActionItem.id) || invoiceItems.find(i => i.id === currentActionItem.id);
                  if (!selectedItem) return null;
                  const deliveredHistory = getCustomerDeliveredItemsForReturn(selectedInvoice);
-                 const isPendingReturn = !!selectedItem.isReturnPending;
-                 const isReturnActive = currentActionItem.decision === 'repairing' && (!!currentActionItem.isWarrantyReturn || currentActionItem.returnAction === 'approved_linked');
+                 const isPendingReturn = toReturnBool(selectedItem.isReturnPending) || selectedItem.returnLinkStatus === 'pending';
+                 const isAlreadyApprovedReturn = toReturnBool(selectedItem.isWarrantyReturn) || selectedItem.returnLinkStatus === 'approved_linked';
+                 const isReturnActive = currentActionItem.decision === 'repairing' && (toReturnBool(currentActionItem.isWarrantyReturn) || currentActionItem.returnAction === 'approved_linked');
                  return (
                    <>
                      <div className="flex flex-col gap-2 bg-black/20 p-3 border border-white/5 rounded-xl">
@@ -1777,8 +1803,8 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
                        </div>
                      </div>
 
-                     {/* بوابة اعتماد المرتجع */}
-                     {(isPendingReturn || deliveredHistory.length > 0 || isReturnActive) && currentActionItem.decision === 'repairing' && (
+                     {/* بوابة اعتماد المرتجع - لا تظهر إلا إذا تم تحديد مربع المرتجع عند الدخول أو كانت معتمدة مسبقاً في المرحلة الأولى */}
+                     {(isPendingReturn || isAlreadyApprovedReturn || isReturnActive) && currentActionItem.decision === 'repairing' && (
                        <div className={`p-3.5 rounded-2xl border space-y-3 transition-all ${
                          isPendingReturn && !isReturnActive
                            ? 'bg-amber-500/10 border-amber-500/40'

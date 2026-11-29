@@ -426,6 +426,7 @@ export default function DeviceEntry({ onBack, user }: { onBack: () => void, user
           status: '10',
           technician: '',
           isReturnPending: !!item.isReturnPending,
+          isWarrantyReturn: false,
           returnLinkStatus: item.isReturnPending ? 'pending' : 'none',
           entryDate: nowIso,
           createdAt: serverTimestamp(),

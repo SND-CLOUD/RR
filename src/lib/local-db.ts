@@ -63,6 +63,21 @@ class LocalDatabase {
       'ALTER TABLE invoice_items ADD COLUMN partsUsed TEXT',
       'ALTER TABLE invoice_items ADD COLUMN hasNoParts INTEGER DEFAULT 1',
       'ALTER TABLE invoice_items ADD COLUMN sparePartsCost REAL DEFAULT 0',
+      'ALTER TABLE invoice_items ADD COLUMN isReturnPending INTEGER DEFAULT 0',
+      'ALTER TABLE invoice_items ADD COLUMN isWarrantyReturn INTEGER DEFAULT 0',
+      'ALTER TABLE invoice_items ADD COLUMN returnLinkStatus TEXT DEFAULT "none"',
+      'ALTER TABLE invoice_items ADD COLUMN previousInvoiceNumber TEXT',
+      'ALTER TABLE invoice_items ADD COLUMN linkedOldInvoiceId TEXT',
+      'ALTER TABLE invoice_items ADD COLUMN linkedOldInvoiceNumber TEXT',
+      'ALTER TABLE invoice_items ADD COLUMN linkedOldItemId TEXT',
+      'ALTER TABLE invoice_items ADD COLUMN linkedOldCost REAL DEFAULT 0',
+      'ALTER TABLE invoice_items ADD COLUMN linkedOldUnitCost REAL DEFAULT 0',
+      'ALTER TABLE invoice_items ADD COLUMN linkedOldPartsUsed TEXT',
+      'ALTER TABLE invoice_items ADD COLUMN linkedOldEngineerReport TEXT',
+      'ALTER TABLE invoice_items ADD COLUMN linkedOldTechnician TEXT',
+      'ALTER TABLE invoice_items ADD COLUMN returnOldSettledZeroed INTEGER DEFAULT 0',
+      'ALTER TABLE invoice_items ADD COLUMN returnDeductedAmount REAL DEFAULT 0',
+      'ALTER TABLE invoice_items ADD COLUMN returnDeductedByReturnInvoice TEXT',
       'ALTER TABLE shop_parts_inventory ADD COLUMN usedQuantity INTEGER DEFAULT 0'
     ];
     for (const stmt of statements) {
@@ -383,7 +398,22 @@ class LocalDatabase {
           customerName TEXT,
           hasNoParts INTEGER DEFAULT 1,
           partsUsed TEXT,
-          sparePartsCost REAL DEFAULT 0
+          sparePartsCost REAL DEFAULT 0,
+          isReturnPending INTEGER DEFAULT 0,
+          isWarrantyReturn INTEGER DEFAULT 0,
+          returnLinkStatus TEXT DEFAULT 'none',
+          previousInvoiceNumber TEXT,
+          linkedOldInvoiceId TEXT,
+          linkedOldInvoiceNumber TEXT,
+          linkedOldItemId TEXT,
+          linkedOldCost REAL DEFAULT 0,
+          linkedOldUnitCost REAL DEFAULT 0,
+          linkedOldPartsUsed TEXT,
+          linkedOldEngineerReport TEXT,
+          linkedOldTechnician TEXT,
+          returnOldSettledZeroed INTEGER DEFAULT 0,
+          returnDeductedAmount REAL DEFAULT 0,
+          returnDeductedByReturnInvoice TEXT
         );
 
         CREATE TABLE IF NOT EXISTS vault_transactions (
@@ -1039,6 +1069,21 @@ class LocalDatabase {
       try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN hasNoParts INTEGER DEFAULT 1'); } catch (err) {}
       try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN partsUsed TEXT'); } catch (err) {}
       try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN sparePartsCost REAL DEFAULT 0'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN isReturnPending INTEGER DEFAULT 0'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN isWarrantyReturn INTEGER DEFAULT 0'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN returnLinkStatus TEXT DEFAULT "none"'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN previousInvoiceNumber TEXT'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN linkedOldInvoiceId TEXT'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN linkedOldInvoiceNumber TEXT'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN linkedOldItemId TEXT'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN linkedOldCost REAL DEFAULT 0'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN linkedOldUnitCost REAL DEFAULT 0'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN linkedOldPartsUsed TEXT'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN linkedOldEngineerReport TEXT'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN linkedOldTechnician TEXT'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN returnOldSettledZeroed INTEGER DEFAULT 0'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN returnDeductedAmount REAL DEFAULT 0'); } catch (err) {}
+      try { await this.db.run('ALTER TABLE invoice_items ADD COLUMN returnDeductedByReturnInvoice TEXT'); } catch (err) {}
       try { await this.db.run('ALTER TABLE shop_parts_inventory ADD COLUMN purchaseInvoiceId TEXT'); } catch (err) {}
       try { await this.db.run('ALTER TABLE shop_parts_inventory ADD COLUMN purchaseInvoiceNumber TEXT'); } catch (err) {}
 

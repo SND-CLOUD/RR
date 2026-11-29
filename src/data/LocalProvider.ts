@@ -165,7 +165,7 @@ export class LocalProvider implements IDataProvider {
       Object.keys(mergedData).forEach(key => {
         if (validColumnsSet.has(key)) {
           let rawVal = mergedData[key];
-          if (key === 'partsUsed' && rawVal !== null && rawVal !== undefined) {
+          if ((key === 'partsUsed' || key === 'linkedOldPartsUsed') && rawVal !== null && rawVal !== undefined) {
             rawVal = normalizePartsUsedList(rawVal);
           }
           if (rawVal && typeof rawVal === 'object') {
@@ -253,7 +253,7 @@ export class LocalProvider implements IDataProvider {
         return;
       }
       let val = data[key];
-      if (key === 'partsUsed' && val !== null && val !== undefined) {
+      if ((key === 'partsUsed' || key === 'linkedOldPartsUsed') && val !== null && val !== undefined) {
         val = normalizePartsUsedList(val);
       }
       if (val && typeof val === 'object') {
@@ -538,6 +538,11 @@ export class LocalProvider implements IDataProvider {
       docData.partsUsed = normalizePartsUsedList(docData.partsUsed);
     } else if (docData.partsUsed === '') {
       docData.partsUsed = [];
+    }
+    if (docData.linkedOldPartsUsed !== undefined && docData.linkedOldPartsUsed !== null && docData.linkedOldPartsUsed !== '') {
+      docData.linkedOldPartsUsed = normalizePartsUsedList(docData.linkedOldPartsUsed);
+    } else if (docData.linkedOldPartsUsed === '') {
+      docData.linkedOldPartsUsed = [];
     }
   }
 
