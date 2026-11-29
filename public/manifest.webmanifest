@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "نظام سندات الصيانة - SND",
+  "short_name": "سندات SND",
+  "description": "نظام متكامل لإدارة مراكز صيانة الأجهزة والشبكات والراوترات. تتبع الأجهزة، فواتير صيانة، تقارير أداء، وإدارة عملاء.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "ar",
+  "theme_color": "#0a0a0a",
+  "background_color": "#111111",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
