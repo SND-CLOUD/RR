@@ -139,6 +139,9 @@ export default function App() {
     showAddModal?: boolean;
     invoiceNumber?: string;
     invoiceId?: string;
+    categoryName?: string;
+    initialNotes?: string;
+    triggerKey?: number;
   } | null>(null);
 
   // Settle Outstanding Payment state
@@ -1780,6 +1783,9 @@ export default function App() {
             initialShowAddModal={vaultInitialProps?.showAddModal}
             initialInvoiceNumber={vaultInitialProps?.invoiceNumber}
             initialInvoiceId={vaultInitialProps?.invoiceId}
+            initialCategoryName={vaultInitialProps?.categoryName}
+            initialNotes={vaultInitialProps?.initialNotes}
+            initialTriggerKey={vaultInitialProps?.triggerKey}
             onClearInitialProps={() => setVaultInitialProps(null)}
             activeAlertsCount={activeAlerts.length}
             onShowAlerts={() => setShowAllAlertsModal(true)}
@@ -2535,6 +2541,78 @@ export default function App() {
                                     <button
                                       type="button"
                                       onClick={() => {
+                                        const targetCustId = a.customerId ? String(a.customerId).trim() : '';
+                                        const targetCustName = (a.customerName || '').trim().toLowerCase();
+
+                                        const custInvoices = invoicesList.filter(inv => {
+                                          if (inv.customerId && targetCustId) return String(inv.customerId).trim() === targetCustId;
+                                          if (!inv.customerId && targetCustName) return String(inv.customerName || '').trim().toLowerCase() === targetCustName;
+                                          return false;
+                                        });
+
+                                        const custTxs = transactionsList.filter(tx => {
+                                          if (tx.isReversed || tx.isReversal || tx.status === 'reversed' || tx.status === 'reversal') return false;
+                                          if (tx.type !== 'receipt' && tx.type !== 'invoice_payment') return false;
+                                          if (tx.customerId && targetCustId) return String(tx.customerId).trim() === targetCustId;
+                                          if (!tx.customerId && targetCustName) return String(tx.customerName || '').trim().toLowerCase() === targetCustName;
+                                          return false;
+                                        });
+
+                                        const unpaidMaintenanceInvs: any[] = [];
+                                        const unpaidOtherServiceInvs: any[] = [];
+
+                                        custInvoices.forEach(inv => {
+                                          const explicitType = String(inv.invoiceType || inv.templateType || inv.type || '').toLowerCase();
+                                          const invNumRaw = String(inv.invoiceNumber || '').replace(/^#/, '').trim();
+                                          let isPurchase =
+                                            explicitType === 'purchase' ||
+                                            explicitType.startsWith('purchase') ||
+                                            inv.type === 'purchase' ||
+                                            invNumRaw.toUpperCase().startsWith('PUR-') ||
+                                            invNumRaw.toUpperCase().startsWith('DIS-');
+                                          if (inv.notes && (inv.notes.includes('شراء') || inv.notes.includes('مورد') || inv.notes.includes('مشتريات'))) {
+                                            isPurchase = true;
+                                          }
+                                          if (isPurchase) return;
+
+                                          const invItems = itemsList.filter(it => (inv.id && it.invoiceId ? it.invoiceId === inv.id : it.invoiceNumber === inv.invoiceNumber));
+                                          const actualCost = getInvoiceActualCost(invItems, inv);
+                                          if (actualCost <= 0.05) return;
+
+                                          const linkedPaid = custTxs
+                                            .filter(tx => (inv.id && tx.invoiceId && tx.invoiceId === inv.id) || (invNumRaw && String(tx.invoiceNumber || '').replace(/^#/, '').trim() === invNumRaw))
+                                            .reduce((sum, tx) => {
+                                              const lAmt = (tx.liabilityAmount !== undefined && tx.liabilityAmount !== null && !isNaN(Number(tx.liabilityAmount)))
+                                                ? Number(tx.liabilityAmount)
+                                                : Math.abs(Number(tx.amount || 0));
+                                              return sum + lAmt;
+                                            }, 0);
+
+                                          const effectivePaid = Math.max(Number(inv.amountPaid || 0), linkedPaid);
+                                          if (actualCost - effectivePaid <= 0.05) return;
+
+                                          const isOtherService = explicitType.startsWith('sale_') || invNumRaw.toUpperCase().startsWith('O-');
+                                          if (isOtherService) {
+                                            unpaidOtherServiceInvs.push(inv);
+                                          } else {
+                                            unpaidMaintenanceInvs.push(inv);
+                                          }
+                                        });
+
+                                        const isSingleMaintenanceInvoice =
+                                          unpaidOtherServiceInvs.length === 0 && unpaidMaintenanceInvs.length === 1;
+
+                                        const targetInv = isSingleMaintenanceInvoice ? unpaidMaintenanceInvs[0] : null;
+                                        const targetInvNumber = targetInv
+                                          ? String(targetInv.invoiceNumber || '').replace(/^#/, '').trim()
+                                          : '';
+                                        const targetInvId = targetInv?.id || '';
+
+                                        const categoryName = isSingleMaintenanceInvoice ? 'سداد فاتورة صيانة' : 'دفعة تحت الحساب';
+                                        const initialNotes = isSingleMaintenanceInvoice
+                                          ? (targetInvNumber ? `سداد فاتورة صيانة رقم ${targetInvNumber}` : 'سداد فاتورة صيانة')
+                                          : 'دفعة تحت الحساب';
+
                                         setShowAllAlertsModal(false);
                                         setVaultInitialProps({
                                           segment: 'receipt',
@@ -2542,8 +2620,11 @@ export default function App() {
                                           customerName: a.customerName,
                                           customerId: a.customerId,
                                           liabilityCurrency: a.currency,
-                                          invoiceNumber: a.latestInvoiceNumber || '',
-                                          invoiceId: a.latestInvoiceId || ''
+                                          invoiceNumber: targetInvNumber,
+                                          invoiceId: targetInvId,
+                                          categoryName,
+                                          initialNotes,
+                                          triggerKey: Date.now()
                                         });
                                         setActiveTab('vault');
                                       }}

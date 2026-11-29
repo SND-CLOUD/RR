@@ -136,6 +136,7 @@ interface DB_Customer {
   name: string;
   companyName?: string;
   phone1?: string;
+  liabilityCurrency?: string;
 }
 
 interface DB_Invoice {
@@ -143,8 +144,15 @@ interface DB_Invoice {
   invoiceNumber: string;
   customerId: string;
   customerName: string;
+  supplierId?: string;
+  supplierName?: string;
+  type?: string;
+  invoiceType?: string;
+  templateType?: string;
+  notes?: string;
   currency: string;
   totalCost: number;
+  batchTotalCost?: number;
   amountPaid: number;
   status: string;
   createdAt: string;
@@ -282,6 +290,9 @@ export default function Vault({
   initialShowAddModal,
   initialInvoiceNumber,
   initialInvoiceId,
+  initialCategoryName,
+  initialNotes,
+  initialTriggerKey,
   onClearInitialProps,
   onShowAlerts,
   activeAlertsCount
@@ -296,6 +307,9 @@ export default function Vault({
   initialShowAddModal?: boolean;
   initialInvoiceNumber?: string;
   initialInvoiceId?: string;
+  initialCategoryName?: string;
+  initialNotes?: string;
+  initialTriggerKey?: number;
   onClearInitialProps?: () => void;
   onShowAlerts?: () => void;
   activeAlertsCount?: number;
@@ -1085,6 +1099,145 @@ export default function Vault({
     return c;
   };
 
+  const resolveCurrencyOptionValue = (rawCurr?: string, currenciesList: FinCurrency[] = currencies): string => {
+    if (!rawCurr) return currenciesList[0]?.name || 'USD';
+    const rawTrimmed = rawCurr.trim();
+    const rawNorm = normalizeCurrency(rawTrimmed);
+    const matched = currenciesList.find(c =>
+      c.name === rawTrimmed ||
+      c.id === rawTrimmed ||
+      c.symbol === rawTrimmed ||
+      normalizeCurrency(c.name) === rawNorm ||
+      normalizeCurrency(c.id) === rawNorm
+    );
+    return matched ? matched.name : rawTrimmed;
+  };
+
+  const normalizeCategoryNameForMatch = (val?: string): string => {
+    return String(val || '')
+      .trim()
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/\s+/g, ' ')
+      .toLowerCase();
+  };
+
+  const matchedCustomer = useMemo(() => {
+    if (selectedCustomerId) {
+      const byId = customers.find(c => c.id === selectedCustomerId);
+      if (byId) return byId;
+    }
+    const trimmed = String(customerSearch || '').trim().toLowerCase();
+    if (!trimmed) return undefined;
+    return customers.find(c => String(c.name || '').trim().toLowerCase() === trimmed);
+  }, [selectedCustomerId, customerSearch, customers]);
+
+  // Display-only Customer Net Balance (strictly matches Customer Account Statement math; never depends on voucherAmount or posts values)
+  const customerNetBalanceInfo = useMemo(() => {
+    const trimmedName = String(customerSearch || '').trim();
+    const targetCustId = matchedCustomer?.id || selectedCustomerId || '';
+    const targetCustName = (matchedCustomer?.name || trimmedName).trim();
+    if (!targetCustId && !targetCustName) return null;
+
+    const cleanTargetName = targetCustName.toLowerCase();
+    const hasCustomerRecord = Boolean(matchedCustomer || selectedCustomerId);
+
+    const custInvoices = invoices.filter(inv => {
+      const invCustId = inv.customerId ? String(inv.customerId).trim() : '';
+      const invSuppId = inv.supplierId ? String(inv.supplierId).trim() : '';
+      if (targetCustId && (invCustId || invSuppId)) {
+        return invCustId === targetCustId || invSuppId === targetCustId;
+      }
+      if (!invCustId && !invSuppId && cleanTargetName) {
+        const invCustName = String(inv.customerName || '').trim().toLowerCase();
+        const invSuppName = String(inv.supplierName || '').trim().toLowerCase();
+        return invCustName === cleanTargetName || invSuppName === cleanTargetName;
+      }
+      return false;
+    });
+
+    const custTransactions = transactions.filter(tx => {
+      if ((tx as any).isDeleted === 1 || (tx as any).isDeleted === true || (tx as any).deleted === true || (tx as any).deleted === 1) return false;
+      if (tx.isReversed || tx.isReversal || tx.status === 'reversed' || tx.status === 'reversal') return false;
+      const txCustId = tx.customerId ? String(tx.customerId).trim() : '';
+      const txSuppId = (tx as any).supplierId ? String((tx as any).supplierId).trim() : '';
+      if (targetCustId && (txCustId || txSuppId)) {
+        return txCustId === targetCustId || txSuppId === targetCustId;
+      }
+      if (!txCustId && !txSuppId && cleanTargetName) {
+        const txCustName = String(tx.customerName || '').trim().toLowerCase();
+        const txSuppName = String((tx as any).supplierName || '').trim().toLowerCase();
+        return txCustName === cleanTargetName || txSuppName === cleanTargetName;
+      }
+      return false;
+    });
+
+    if (!hasCustomerRecord && custInvoices.length === 0 && custTransactions.length === 0) {
+      return null;
+    }
+
+    let totalDebit = 0;
+    let totalCredit = 0;
+
+    custInvoices.forEach(inv => {
+      const invItems = items.filter(it => (inv.id && it.invoiceId ? it.invoiceId === inv.id : it.invoiceNumber === inv.invoiceNumber));
+      const actualCost = getInvoiceActualCost(invItems, inv);
+      const explicitType = String(inv.invoiceType || inv.templateType || inv.type || '').toLowerCase();
+      let isPurchase =
+        isPurchaseInvoice(inv) ||
+        explicitType === 'purchase' ||
+        explicitType.startsWith('purchase') ||
+        inv.type === 'purchase' ||
+        String(inv.invoiceNumber || '').toUpperCase().startsWith('PUR-') ||
+        String(inv.invoiceNumber || '').toUpperCase().startsWith('DIS-');
+      if (inv.notes && (inv.notes.includes('شراء') || inv.notes.includes('مورد') || inv.notes.includes('مشتريات'))) {
+        isPurchase = true;
+      }
+      if (isPurchase) {
+        totalCredit += actualCost;
+      } else {
+        totalDebit += actualCost;
+      }
+    });
+
+    custTransactions.forEach(tx => {
+      const lAmt = (tx.liabilityAmount !== undefined && tx.liabilityAmount !== null && !isNaN(Number(tx.liabilityAmount)))
+        ? Number(tx.liabilityAmount)
+        : Math.abs(Number(tx.amount || 0));
+      if (tx.type === 'receipt' || (tx.type as string) === 'invoice_payment') {
+        totalCredit += lAmt;
+      } else if (tx.type === 'payment') {
+        totalDebit += lAmt;
+      }
+    });
+
+    const net = totalDebit - totalCredit;
+    const isDebtor = net > 0.01;
+    const isCreditor = net < -0.01;
+    const statusLabel: 'مدين' | 'دائن' | 'متزن' = isDebtor ? 'مدين' : isCreditor ? 'دائن' : 'متزن';
+
+    const rawCurr = matchedCustomer?.liabilityCurrency || liabilityCurrency || 'USD';
+    const normCurr = normalizeCurrency(rawCurr);
+    const matchedCurrObj = currencies.find(c =>
+      c.name === rawCurr ||
+      c.id === rawCurr ||
+      normalizeCurrency(c.name) === normCurr ||
+      normalizeCurrency(c.id) === normCurr
+    );
+    const currencySymbol = matchedCurrObj?.symbol || (normCurr === 'SAR' ? 'ر.س' : normCurr === 'YER' ? 'ر.ي' : '$');
+    const formattedAmount = Math.abs(net) < 0.01
+      ? '0'
+      : Math.abs(net).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+    return {
+      net,
+      statusLabel,
+      currencySymbol,
+      formattedAmount
+    };
+  }, [matchedCustomer, selectedCustomerId, customerSearch, invoices, items, transactions, currencies, liabilityCurrency]);
+
   const getArabicCurrencyName = (currCode: string) => {
     if (!currCode) return 'دولار';
     const norm = normalizeCurrency(currCode);
@@ -1282,6 +1435,10 @@ export default function Vault({
     }
   };
 
+  const suppressSegmentResetRef = useRef(false);
+  const pendingInitialCategoryRef = useRef<string>('');
+  const pendingPreferredCurrencyRef = useRef<string>('');
+
   const resetForm = () => {
     // 1. Reset Voucher States
     setSelectedCategory('');
@@ -1299,6 +1456,8 @@ export default function Vault({
     setSelectedInvoiceNumber('');
     setSelectedInvoiceId('');
     setVoucherExchangeRate('1');
+    pendingInitialCategoryRef.current = '';
+    pendingPreferredCurrencyRef.current = '';
 
     // 2. Reset Transfer States
     setTransferSourceFundId('');
@@ -1313,27 +1472,67 @@ export default function Vault({
     setShowPrintPreview(false);
   };
 
-  const isInitializedRef = useRef(false);
   useEffect(() => {
-    if (initialCustomerName || initialCustomerId || initialLiabilityCurrency || initialSegment || initialShowAddModal || initialInvoiceNumber || initialInvoiceId) {
-      if (initialCustomerName) {
+    if (
+      initialTriggerKey ||
+      initialCustomerName ||
+      initialCustomerId ||
+      initialLiabilityCurrency ||
+      initialSegment ||
+      initialShowAddModal ||
+      initialInvoiceNumber ||
+      initialInvoiceId ||
+      initialCategoryName ||
+      initialNotes
+    ) {
+      if (initialCustomerName !== undefined) {
         setCustomerSearch(initialCustomerName);
       }
-      if (initialCustomerId) {
+      if (initialCustomerId !== undefined) {
         setSelectedCustomerId(initialCustomerId);
       }
       if (initialLiabilityCurrency) {
-        setLiabilityCurrency(initialLiabilityCurrency);
+        const resolvedCurr = resolveCurrencyOptionValue(initialLiabilityCurrency, currencies);
+        setLiabilityCurrency(resolvedCurr);
+        pendingPreferredCurrencyRef.current = initialLiabilityCurrency;
+        if (funds.length > 0) {
+          const targetNorm = normalizeCurrency(initialLiabilityCurrency);
+          const matchingFund = funds.find(f => normalizeCurrency(f.currency) === targetNorm) || funds[0];
+          if (matchingFund) {
+            setSelectedFundId(matchingFund.id);
+            setSelectedCurrency(matchingFund.currency);
+            pendingPreferredCurrencyRef.current = '';
+          }
+        }
       }
-      if (initialInvoiceNumber) {
+      if (initialInvoiceNumber !== undefined) {
         setSelectedInvoiceNumber(initialInvoiceNumber);
       }
-      if (initialInvoiceId) {
+      if (initialInvoiceId !== undefined) {
         setSelectedInvoiceId(initialInvoiceId);
+      }
+      if (initialCategoryName) {
+        pendingInitialCategoryRef.current = initialCategoryName;
+        const targetSeg = initialSegment || activeSegment;
+        const matchingCats = txTypes.filter(cat => cat.type === targetSeg);
+        const normTarget = normalizeCategoryNameForMatch(initialCategoryName);
+        const matchedCat =
+          matchingCats.find(cat => normalizeCategoryNameForMatch(cat.name) === normTarget) ||
+          matchingCats.find(cat => normalizeCategoryNameForMatch(cat.name).includes(normTarget));
+        setSelectedCategory(matchedCat ? matchedCat.name : initialCategoryName);
+        if (matchedCat) {
+          pendingInitialCategoryRef.current = '';
+        }
+      }
+      if (initialNotes !== undefined) {
+        setVoucherNotes(initialNotes);
       }
       if (initialSegment) {
         if (['transfer', 'funds', 'reports'].includes(initialSegment) && canUseAdvanced) {
           setIsAdvancedMode(true);
+        }
+        if (initialSegment !== activeSegment) {
+          suppressSegmentResetRef.current = true;
         }
         setActiveSegment(initialSegment);
       }
@@ -1342,7 +1541,18 @@ export default function Vault({
       }
       onClearInitialProps?.();
     }
-  }, [initialCustomerName, initialCustomerId, initialLiabilityCurrency, initialSegment, initialShowAddModal, initialInvoiceNumber, initialInvoiceId]);
+  }, [
+    initialTriggerKey,
+    initialCustomerName,
+    initialCustomerId,
+    initialLiabilityCurrency,
+    initialSegment,
+    initialShowAddModal,
+    initialInvoiceNumber,
+    initialInvoiceId,
+    initialCategoryName,
+    initialNotes
+  ]);
 
   useEffect(() => {
     return () => {
@@ -1355,24 +1565,60 @@ export default function Vault({
   // Recalculate voucher number on mount and when segment changes
   useEffect(() => {
     calculateNextVoucherNumber();
-    // Only reset form and close modal when activeSegment actually changes (user switches tabs)
     if (prevSegmentRef.current !== activeSegment) {
       prevSegmentRef.current = activeSegment;
+      if (suppressSegmentResetRef.current) {
+        suppressSegmentResetRef.current = false;
+        return;
+      }
       resetForm();
       setShowAddModal(false);
     }
   }, [activeSegment]);
 
-  // Set default category when txTypes are loaded or segment changes, without resetting the form or closing the modal
+  // Set default or pending initial category when txTypes load or segment changes
   useEffect(() => {
     const matchingCats = txTypes.filter(cat => cat.type === activeSegment);
-    if (matchingCats.length > 0) {
-      setSelectedCategory(prev => {
-        if (prev) return prev;
-        return matchingCats[0]?.name || '';
-      });
+    if (matchingCats.length === 0) return;
+
+    if (pendingInitialCategoryRef.current) {
+      const normTarget = normalizeCategoryNameForMatch(pendingInitialCategoryRef.current);
+      const matchedCat =
+        matchingCats.find(cat => normalizeCategoryNameForMatch(cat.name) === normTarget) ||
+        matchingCats.find(cat => normalizeCategoryNameForMatch(cat.name).includes(normTarget));
+      if (matchedCat) {
+        setSelectedCategory(matchedCat.name);
+        pendingInitialCategoryRef.current = '';
+        return;
+      }
     }
+
+    setSelectedCategory(prev => {
+      if (prev) return prev;
+      return matchingCats[0]?.name || '';
+    });
   }, [activeSegment, txTypes]);
+
+  // Normalize liabilityCurrency to match active fin_currencies option names once loaded
+  useEffect(() => {
+    if (currencies.length === 0 || !liabilityCurrency) return;
+    const resolved = resolveCurrencyOptionValue(liabilityCurrency, currencies);
+    if (resolved && resolved !== liabilityCurrency) {
+      setLiabilityCurrency(resolved);
+    }
+  }, [currencies, liabilityCurrency]);
+
+  // Auto-select default fund matching customer liability currency when funds finish loading after initial open
+  useEffect(() => {
+    if (funds.length === 0 || !pendingPreferredCurrencyRef.current) return;
+    const targetNorm = normalizeCurrency(pendingPreferredCurrencyRef.current);
+    const matchingFund = funds.find(f => normalizeCurrency(f.currency) === targetNorm) || funds[0];
+    if (matchingFund) {
+      setSelectedFundId(matchingFund.id);
+      setSelectedCurrency(matchingFund.currency);
+    }
+    pendingPreferredCurrencyRef.current = '';
+  }, [funds, activeSegment, showAddModal]);
 
   const prevCustomerSearchRef = useRef<string>('');
   // Sync liabilityCurrency when customerSearch changes
@@ -1387,9 +1633,9 @@ export default function Vault({
     }
     const matched = customers.find(c => String(c.name || '').trim().toLowerCase() === trimmed.toLowerCase());
     if (matched && matched.liabilityCurrency) {
-      setLiabilityCurrency(matched.liabilityCurrency);
+      setLiabilityCurrency(resolveCurrencyOptionValue(matched.liabilityCurrency, currencies));
     }
-  }, [customerSearch, customers]);
+  }, [customerSearch, customers, currencies]);
 
   const prevCurrencyPairRef = useRef({ selected: '', liability: '' });
   // Automatically set default exchange rate to 3.8 if SAR is involved
@@ -1551,8 +1797,16 @@ export default function Vault({
       
       const statementKeyword = isReceipt ? 'لكم' : 'عليكم';
       const currencyNameText = currencies.find(c => c.name === liabilityCurrency)?.name || liabilityCurrency || '';
-      const baseStatement = `${statementKeyword} مبلغ ${tafqeet(computedLiabilityAmount)} ${currencyNameText} مقابل ${selectedCategory}`.trim();
-      customerStatementNote = voucherNotes.trim() ? `${baseStatement} - ${voucherNotes.trim()}` : baseStatement;
+      const trimmedNotes = voucherNotes.trim();
+      const trimmedCat = selectedCategory.trim();
+      const baseStatement = `${statementKeyword} مبلغ ${tafqeet(computedLiabilityAmount)} ${currencyNameText} مقابل ${trimmedCat}`.trim();
+      if (!trimmedNotes || (trimmedCat && trimmedNotes === trimmedCat)) {
+        customerStatementNote = baseStatement;
+      } else if (trimmedCat && trimmedNotes.startsWith(trimmedCat)) {
+        customerStatementNote = `${statementKeyword} مبلغ ${tafqeet(computedLiabilityAmount)} ${currencyNameText} مقابل ${trimmedNotes}`.trim();
+      } else {
+        customerStatementNote = `${baseStatement} - ${trimmedNotes}`;
+      }
 
       const finalLiabilityCurrency = liabilityCurrency || selectedCurrency;
       const finalLiabilityAmount = computedLiabilityAmount;
@@ -3567,6 +3821,8 @@ export default function Vault({
               exchangeRate: parseFloat(voucherExchangeRate) || 1,
               customerName: customerSearch.trim() || 'جهة عامة أخرى',
               customerId: selectedCustomerId || '',
+              invoiceNumber: selectedInvoiceNumber || '',
+              invoiceId: selectedInvoiceId || '',
               customerPhone: customers.find(c => c.id === selectedCustomerId)?.phone1 || '',
               fundName: funds.find(f => f.id === selectedFundId)?.name || 'الصندوق الرئيسي',
               fundType: funds.find(f => f.id === selectedFundId)?.type || 'cash',
@@ -3659,98 +3915,126 @@ export default function Vault({
                         <label className="text-[11px] font-bold text-gray-400 min-w-[120px]">
                           نوع العملية:
                         </label>
-                        <select 
-                          value={selectedCategory}
-                          onFocus={handleInputFocus} onChange={(e) => setSelectedCategory(e.target.value)}
-                          className="flex-1 max-w-xs bg-black/40 border border-white/5 rounded-xl px-3 py-1 text-xs text-white outline-none focus:border-amber-500/50 appearance-none text-right font-semibold"
-                          required
-                        >
-                           {txTypes
-                             .filter(cat => cat.type === activeSegment)
-                             .map((cat, catIdx) => (
-                               <option key={`${cat.id || cat.name || 'cat'}-${catIdx}`} value={cat.name} className="bg-[#1c1c1c]">{cat.name}</option>
-                             ))
-                           }
-                        </select>
-                     </div>
+                         <select 
+                           value={selectedCategory}
+                           onFocus={handleInputFocus} onChange={(e) => setSelectedCategory(e.target.value)}
+                           className="flex-1 max-w-xs bg-black/40 border border-white/5 rounded-xl px-3 py-1 text-xs text-white outline-none focus:border-amber-500/50 appearance-none text-right font-semibold"
+                           required
+                         >
+                            {selectedCategory && !txTypes.some(cat => cat.type === activeSegment && cat.name === selectedCategory) && (
+                              <option value={selectedCategory} className="bg-[#1c1c1c]">{selectedCategory}</option>
+                            )}
+                            {txTypes
+                              .filter(cat => cat.type === activeSegment)
+                              .map((cat, catIdx) => (
+                                <option key={`${cat.id || cat.name || 'cat'}-${catIdx}`} value={cat.name} className="bg-[#1c1c1c]">{cat.name}</option>
+                              ))
+                            }
+                         </select>
+                      </div>
 
-                     {/* 3. اسم العميل */}
-                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4 py-1 border-b border-white/5">
-                        <label className="text-[11px] font-bold text-gray-400 min-w-[120px]">
-                          اسم العميل / المستفيد:
-                        </label>
-                        <div className="flex-1 max-w-xs relative bg-transparent text-right">
-                           <div className="flex gap-1">
-                             <input 
-                               type="text"
-                               placeholder="ابحث بالحرف أو اختر من السهم..."
-                               value={customerSearch}
-                               onChange={(e) => {
-                                  setCustomerSearch(e.target.value);
-                                  setSelectedCustomerId('');
-                                  setShowCustomerDropdown(true);
-                               }}
-                               onFocus={(e) => { setShowCustomerDropdown(true); handleInputFocus(e); }}
-                               className="flex-1 bg-black/40 border border-white/5 rounded-xl px-3 py-1 text-xs text-white outline-none focus:border-amber-500/50"
-                             />
-                             <button 
-                               type="button"
-                               onClick={() => setShowCustomerDropdown(!showCustomerDropdown)}
-                               className="px-2 bg-white/5 hover:bg-white/10 rounded-xl text-gray-400 border border-white/5"
-                             >
-                               <ArrowUpDown size={14} />
-                             </button>
-                           </div>
+                      {/* 3. اسم العميل */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4 py-1 border-b border-white/5">
+                         <label className="text-[11px] font-bold text-gray-400 min-w-[120px]">
+                           اسم العميل / المستفيد:
+                         </label>
+                         <div className="flex-1 max-w-xs relative bg-transparent text-right">
+                            <input 
+                              type="text"
+                              placeholder="ابحث بالحرف أو اختر العميل..."
+                              value={customerSearch}
+                              onChange={(e) => {
+                                 setCustomerSearch(e.target.value);
+                                 setSelectedCustomerId('');
+                                 setShowCustomerDropdown(true);
+                              }}
+                              onFocus={(e) => { setShowCustomerDropdown(true); handleInputFocus(e); }}
+                              className="w-full bg-black/40 border border-white/5 rounded-xl px-3 py-1 text-xs text-white outline-none focus:border-amber-500/50"
+                            />
 
-                           {/* Combobox Dropdown (يفتح للأعلى لتفادي تغطية لوحة المفاتيح) */}
-                           {showCustomerDropdown && (
-                              <div className="absolute bottom-full right-0 w-full mb-1 bg-[#1a1a1a] border border-white/10 rounded-xl overflow-hidden z-40 shadow-2xl max-h-48 overflow-y-auto">
-                                {customers
-                                  .filter(c => 
-                                    !customerSearch || 
-                                    (c.name || '').toLowerCase().includes((customerSearch || '').toLowerCase()) ||
-                                    (c.phone1 && c.phone1.includes(customerSearch))
-                                  )
-                                  .map((c, cIdx) => (
-                                    <button 
-                                      key={`${c.id || c.name || 'cust'}-${cIdx}`}
-                                      type="button"
-                                      onClick={() => {
-                                         setCustomerSearch(c.name);
-                                         setSelectedCustomerId(c.id);
-                                         setLiabilityCurrency(c.liabilityCurrency || 'USD');
-                                         setShowCustomerDropdown(false);
-                                      }}
-                                      className="w-full text-right px-3 py-2 text-[10px] text-gray-300 hover:bg-amber-600/20 hover:text-white transition-all font-cairo border-b border-white/5 last:border-0"
-                                    >
-                                      {c.name} {c.companyName ? `(${c.companyName})` : ''}
-                                    </button>
-                                  ))}
-                                  {customers.filter(c => !customerSearch || (c.name || '').toLowerCase().includes((customerSearch || '').toLowerCase())).length === 0 && (
-                                     <div className="p-3 text-center text-xs text-gray-650">لا توجد نتائج مسبقة، السند سيسجل باسم جديد</div>
-                                  )}
-                              </div>
-                           )}
+                            {/* Combobox Dropdown (يفتح للأعلى لتفادي تغطية لوحة المفاتيح) */}
+                            {showCustomerDropdown && (
+                               <div className="absolute bottom-full right-0 w-full mb-1 bg-[#1a1a1a] border border-white/10 rounded-xl overflow-hidden z-40 shadow-2xl max-h-48 overflow-y-auto">
+                                 {customers
+                                   .filter(c => 
+                                     !customerSearch || 
+                                     (c.name || '').toLowerCase().includes((customerSearch || '').toLowerCase()) ||
+                                     (c.phone1 && c.phone1.includes(customerSearch))
+                                   )
+                                   .map((c, cIdx) => (
+                                     <button 
+                                       key={`${c.id || c.name || 'cust'}-${cIdx}`}
+                                       type="button"
+                                       onClick={() => {
+                                          setCustomerSearch(c.name);
+                                          setSelectedCustomerId(c.id);
+                                          setLiabilityCurrency(resolveCurrencyOptionValue(c.liabilityCurrency || 'USD', currencies));
+                                          setShowCustomerDropdown(false);
+                                       }}
+                                       className="w-full text-right px-3 py-2 text-[10px] text-gray-300 hover:bg-amber-600/20 hover:text-white transition-all font-cairo border-b border-white/5 last:border-0"
+                                     >
+                                       {c.name} {c.companyName ? `(${c.companyName})` : ''}
+                                     </button>
+                                   ))}
+                                   {customers.filter(c => !customerSearch || (c.name || '').toLowerCase().includes((customerSearch || '').toLowerCase())).length === 0 && (
+                                      <div className="p-3 text-center text-xs text-gray-650">لا توجد نتائج مسبقة، السند سيسجل باسم جديد</div>
+                                   )}
+                               </div>
+                            )}
+                         </div>
+                      </div>
+
+                     {/* 4. عملة الذمة + صافي حساب العميل (نصفين متساويين) */}
+                     <div className="grid grid-cols-2 gap-2 py-2 border-b border-white/5">
+                        <div>
+                          <label className="block text-[9px] text-gray-400 font-bold mb-1 font-cairo text-center">
+                            عملة الذمة (الحساب)
+                          </label>
+                          <select 
+                            value={liabilityCurrency}
+                            disabled={true}
+                            className="w-full h-9 bg-black/40 border border-white/5 rounded-xl px-2 py-1 text-xs text-white outline-none text-center appearance-none font-semibold opacity-70 cursor-not-allowed pointer-events-none"
+                            required
+                          >
+                             {currencies.map((c, cIdx) => (
+                               <option key={`${c.id || c.name || 'curr'}-${cIdx}`} value={c.name} className="bg-[#1c1c1c]">
+                                 {`${c.name} - ${c.symbol}`}
+                               </option>
+                             ))}
+                          </select>
                         </div>
-                     </div>
 
-                     {/* 4. عملة الذمة */}
-                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4 py-1 border-b border-white/5">
-                        <label className="text-[11px] font-bold text-gray-400 min-w-[120px]">
-                          عملة الذمة (الحساب):
-                        </label>
-                        <select 
-                          value={liabilityCurrency}
-                          disabled={true}
-                          className="flex-1 max-w-xs bg-black/40 border border-white/5 rounded-xl px-3 py-1 text-xs text-white outline-none text-right appearance-none font-semibold opacity-70 cursor-not-allowed pointer-events-none"
-                          required
-                        >
-                           {currencies.map((c, cIdx) => (
-                             <option key={`${c.id || c.name || 'curr'}-${cIdx}`} value={c.name} className="bg-[#1c1c1c]">
-                               {`${c.name} - ${c.symbol}`}
-                             </option>
-                           ))}
-                        </select>
+                        <div>
+                          <label className={`block text-[9px] font-bold mb-1 font-cairo text-center ${
+                            customerNetBalanceInfo
+                              ? (customerNetBalanceInfo.statusLabel === 'مدين'
+                                  ? 'text-rose-400'
+                                  : customerNetBalanceInfo.statusLabel === 'دائن'
+                                    ? 'text-emerald-400'
+                                    : 'text-gray-400')
+                              : 'text-gray-400'
+                          }`}>
+                            {customerNetBalanceInfo
+                              ? `${customerNetBalanceInfo.statusLabel} ${customerNetBalanceInfo.currencySymbol}`
+                              : 'صافي الحساب'}
+                          </label>
+                          <div
+                            aria-label="صافي حساب العميل"
+                            title="صافي حساب العميل (للعرض فقط)"
+                            dir="ltr"
+                            className={`w-full h-9 px-2 bg-black/50 border rounded-xl flex items-center justify-center font-mono text-xs font-black select-none cursor-default pointer-events-none ${
+                              customerNetBalanceInfo
+                                ? (customerNetBalanceInfo.statusLabel === 'مدين'
+                                    ? 'border-rose-500/30 text-rose-400'
+                                    : customerNetBalanceInfo.statusLabel === 'دائن'
+                                      ? 'border-emerald-500/30 text-emerald-400'
+                                      : 'border-white/10 text-gray-300')
+                                : 'border-white/5 text-gray-500'
+                            }`}
+                          >
+                            {customerNetBalanceInfo ? customerNetBalanceInfo.formattedAmount : '-'}
+                          </div>
+                        </div>
                      </div>
 
                      {/* 5. المبلغ المدفوع الحالي */}

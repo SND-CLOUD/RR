@@ -114,12 +114,19 @@ export function resolveVoucherDynamicStatement(
                       (rawNotes && rawNotes.includes('مشتريات'));
 
     const isPrepayment = rawNotes.includes('سداد مسبق') || rawDetails.includes('سداد مسبق');
+    const isMaintenancePayment =
+      voucher.category === 'سداد فاتورة صيانة' ||
+      voucher.transactionCategory === 'سداد فاتورة صيانة' ||
+      rawNotes.includes('فاتورة صيانة') ||
+      rawDetails.includes('فاتورة صيانة');
 
     let baseStatement = '';
     if (isPayment) {
       baseStatement = `سند صرف قيمة فاتورة مشتريات رقم ${liveInvNum}`;
     } else if (isPrepayment) {
       baseStatement = `سداد مسبق لفاتورة صيانة رقم ${liveInvNum}`;
+    } else if (isMaintenancePayment) {
+      baseStatement = `سداد فاتورة صيانة رقم ${liveInvNum}`;
     } else {
       baseStatement = `سداد في الفاتورة رقم ${liveInvNum}`;
     }
@@ -142,12 +149,18 @@ export function resolveVoucherDynamicStatement(
   }
 
   // 3. Fallback based on category or type with user notes placed at the end
-  const cat = voucher.category || voucher.transactionCategory;
+  const cat = (voucher.category || voucher.transactionCategory || '').trim();
   const baseType = voucher.type === 'payment' ? 'سند صرف' : 'سند قبض';
   const baseLabel = (cat && cat !== 'عام') ? `${baseType} - ${cat}` : `${baseType} مالي`;
 
-  const userNote = (rawNotes || rawDetails || '').trim();
+  const userNote = (rawNotes || rawDetails || '').replace(/\[سعر الصرف:[^\]]+\]/g, '').trim();
   if (userNote && userNote !== 'لا يوجد' && userNote !== 'لا توجد تفاصيل.' && userNote !== 'null' && userNote !== 'undefined') {
+    if (cat && userNote === cat) {
+      return baseLabel;
+    }
+    if (cat && userNote.startsWith(cat)) {
+      return `${baseType} - ${userNote}`;
+    }
     if (!userNote.startsWith(baseType) && !userNote.startsWith('سداد') && !userNote.startsWith('لكم') && !userNote.startsWith('عليكم')) {
       return `${baseLabel} - ${userNote}`;
     }
@@ -167,16 +180,28 @@ export function resolveVoucherExtraNotes(
   if (!voucher) return '';
   const rawDetails = (voucher.details || '').trim();
   const rawNotes = (voucher.notes || '').trim();
+  const cat = (voucher.category || voucher.transactionCategory || '').trim();
 
   // If details has custom user text different from system patterns
-  if (rawDetails && rawDetails !== 'لا يوجد' && rawDetails !== 'null' && rawDetails !== 'undefined' && !rawDetails.startsWith('سداد في الفاتورة') && !rawDetails.startsWith('سند صرف') && !rawDetails.startsWith('سند قبض')) {
+  if (
+    rawDetails &&
+    rawDetails !== 'لا يوجد' &&
+    rawDetails !== 'لا توجد تفاصيل.' &&
+    rawDetails !== 'null' &&
+    rawDetails !== 'undefined' &&
+    rawDetails !== cat &&
+    !rawDetails.startsWith('سداد في الفاتورة') &&
+    !rawDetails.startsWith('سداد فاتورة صيانة') &&
+    !rawDetails.startsWith('سند صرف') &&
+    !rawDetails.startsWith('سند قبض')
+  ) {
     return rawDetails;
   }
 
   if (rawNotes && rawNotes !== 'لا يوجد' && rawNotes !== 'null' && rawNotes !== 'undefined') {
     const cleanedNote = rawNotes.replace(/\[سعر الصرف:[^\]]+\]/g, '').trim();
     const strippedHeader = cleanedNote.replace(INVOICE_HEADER_CLEANUP_REGEX, '').trim();
-    if (strippedHeader && strippedHeader !== 'لا يوجد' && strippedHeader !== 'null' && strippedHeader !== 'undefined') {
+    if (strippedHeader && strippedHeader !== cat && strippedHeader !== 'لا يوجد' && strippedHeader !== 'null' && strippedHeader !== 'undefined') {
       return strippedHeader;
     }
   }
