@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.snd.maintenance',
-  appName: 'SND Maintenance System',
+  appName: 'Maintenance Center',
   webDir: 'dist'
 };
 

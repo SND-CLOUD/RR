@@ -87,7 +87,7 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
   const canViewPrintManagement = user.role === 'admin' || user.isPrimary || hasPermission('print_management', 'view');
 
   const canShowCategory = (catId: string) => {
-    if (catId === 'general' || catId === 'security') return true;
+    if (catId === 'general') return true;
     if (catId === 'accounting-inputs') return hasPermission('settings_main_data', 'view');
     if (catId === 'categories-engineers') return hasPermission('settings_devices_engineers', 'view');
     if (catId === 'advanced-management') return user.role === 'admin' || user.isPrimary || hasPermission('settings_advanced_management', 'view') || canViewBackupSync || canViewRestorePoints || canViewPrintManagement;
@@ -99,7 +99,7 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
   const [customerCounter, setCustomerCounter] = useState(0);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<{ active: boolean; value: number; label: string }>({ active: false, value: 0, label: '' });
-  const [activeTab, setActiveTab ] = useState<'main' | 'general' | 'security' | 'backup' | 'users' | 'categories-engineers' | 'accounting-inputs' | 'advanced-management'>('main');
+  const [activeTab, setActiveTab ] = useState<'main' | 'general' | 'backup' | 'users' | 'categories-engineers' | 'accounting-inputs' | 'advanced-management'>('main');
   const [backupSubTab, setBackupSubTab] = useState<'list' | 'stats' | 'backup_manual' | 'export' | 'import' | 'archive' | 'reset' | 'audit' | 'restore_points'>('list');
   const [advancedDbView, setAdvancedDbView] = useState<'list' | 'stats' | 'backup_manual' | 'export' | 'import' | 'archive' | 'reset' | 'audit' | 'restore_points'>('list');
   const [advancedTab, setAdvancedTab] = useState<'database' | 'devices'>('database');
@@ -114,7 +114,7 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
   const [activeCategoriesEngineersModal, setActiveCategoriesEngineersModal] = useState<'categories' | 'engineers' | null>(null);
   const [activeAccountingInputsModal, setActiveAccountingInputsModal] = useState<'accounting' | 'details' | 'backup' | null>(null);
   const [activeAdvancedManagementModal, setActiveAdvancedManagementModal] = useState<'database-sync' | 'database-backup' | 'devices' | 'advanced-maintenance' | 'print-management' | null>(null);
-  const [generalSubTab, setGeneralSubTab] = useState<'language' | 'details' | 'advanced' | 'database'>('language');
+  const [generalSubTab, setGeneralSubTab] = useState<'general' | 'security'>('general');
   const [activeGeneralModal, setActiveGeneralModal] = useState<'language' | 'details' | 'advanced' | 'database' | null>(null);
   
   // Database configuration states
@@ -253,6 +253,7 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
     } else if (activeAdvancedManagementModal !== null) {
       setActiveAdvancedManagementModal(null);
     } else {
+      setGeneralSubTab('general');
       setActiveTab('main');
     }
   };
@@ -2026,12 +2027,11 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
 
 
   const categories = [
-    { id: 'general', title: 'عام (إعدادات متقدمة والمظهر)', icon: SettingsIcon, color: 'text-blue-500', bg: 'bg-blue-500/10' },
+    { id: 'general', title: 'الإعدادات العامة (المظهر والأمان)', icon: SettingsIcon, color: 'text-blue-500', bg: 'bg-blue-500/10' },
     { id: 'advanced-management', title: 'إدارة متقدمة', icon: Database, color: 'text-indigo-500', bg: 'bg-indigo-500/10' },
     { id: 'accounting-inputs', title: 'مدخلات البيانات الرئيسية', icon: Calculator, color: 'text-amber-500', bg: 'bg-amber-500/10' },
     { id: 'categories-engineers', title: 'تصنيفات الأجهزة والمهندسين', icon: Cpu, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-    { id: 'users', title: t('settings.users'), icon: Smartphone, color: 'text-purple-500', bg: 'bg-purple-500/10' },
-    { id: 'security', title: t('settings.security'), icon: Shield, color: 'text-orange-500', bg: 'bg-orange-500/10' }
+    { id: 'users', title: t('settings.users'), icon: Smartphone, color: 'text-purple-500', bg: 'bg-purple-500/10' }
   ];
 
   return (
@@ -2074,7 +2074,10 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
               key={`set-cat-${cat.id}-${cIdx}`}
               whileHover={{ scale: 1.01, y: -1 }}
               whileTap={{ scale: 0.99 }}
-              onClick={() => setActiveTab(cat.id as any)}
+              onClick={() => {
+                if (cat.id === 'general') setGeneralSubTab('general');
+                setActiveTab(cat.id as any);
+              }}
               className="flex items-center gap-3 p-3 bg-[#1a1a1a] rounded-[1.25rem] border border-white/5 hover:border-white/10 transition-all text-left rtl:text-right group shadow-lg"
             >
               <div className={`p-2.5 ${cat.bg} ${cat.color} rounded-xl group-hover:scale-105 transition-transform`}>
@@ -2083,7 +2086,7 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
               <div className="flex-1">
                 <h3 className="font-bold text-sm text-white">{cat.title}</h3>
                 <p className="text-[9px] text-gray-500 mt-0.5">
-                  {cat.id === 'general' ? 'اللغة، المظهر، مدة الجلسة، جرس الإشعارات والطباعة' : 'إعدادات القسم وتحكم متقدم'}
+                  {cat.id === 'general' ? 'اللغة، المظهر، الأمان، مدة الجلسة، جرس الإشعارات والطباعة' : 'إعدادات القسم وتحكم متقدم'}
                 </p>
               </div>
               <div className="text-gray-600 group-hover:text-white transition-colors text-sm">
@@ -2097,10 +2100,12 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
           whileHover={{ scale: 1.01 }}
           whileTap={{ scale: 0.99 }}
           onClick={handleSignOut}
-          className="col-span-full mt-2 flex items-center justify-center p-4 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white rounded-[1.5rem] border border-red-500/20 transition-all font-bold shadow-lg group"
+          dir="rtl"
+          className="col-span-full mt-2 flex items-center justify-center gap-2.5 p-4 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white rounded-[1.5rem] border border-red-500/20 transition-all font-bold shadow-lg group cursor-pointer"
           title={t('common.signOut')}
         >
-          <LogOut size={24} className="group-hover:scale-110 transition-transform" />
+          <span className="text-base font-black">{i18n.language.startsWith('en') ? t('common.signOut') : 'تسجيل خروج'}</span>
+          <LogOut size={22} className="group-hover:scale-110 transition-transform" />
         </motion.button>
       </div>
 
@@ -2124,16 +2129,18 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
               <div className="flex items-center px-4 py-3 border-b border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#121212]/95 z-20 sticky top-0" dir="rtl">
                 <div className="flex items-center gap-2">
                   <button 
-                    onClick={() => setActiveTab('main')}
+                    onClick={() => {
+                      setGeneralSubTab('general');
+                      setActiveTab('main');
+                    }}
                     className="p-1.5 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white rounded-xl transition-all cursor-pointer"
                   >
                     <ArrowRight size={18} />
                   </button>
                   <div>
                     <h1 className="text-lg font-black text-slate-900 dark:text-white m-0 p-0">
-                      {activeTab === 'general' && 'ضبط إعدادات متقدمة والمظهر'}
+                      {activeTab === 'general' && 'الإعدادات العامة والمظهر والأمان'}
                       {activeTab === 'accounting-inputs' && 'مدخلات البيانات الرئيسية'}
-                      {activeTab === 'security' && t('settings.security')}
                       {activeTab === 'users' && t('settings.users')}
                       {activeTab === 'categories-engineers' && 'تصنيفات الأجهزة والمهندسين'}
                       
@@ -2157,10 +2164,18 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
                         <div className="p-5 bg-slate-50 dark:bg-white/5 rounded-3xl border border-slate-200/80 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                           <div>
                             <h3 className="font-bold text-slate-900 dark:text-white text-lg flex items-center gap-2">
-                              <SettingsIcon className="text-orange-600 dark:text-orange-500" size={22} />
-                              ضبط إعدادات متقدمة والمظهر
+                              {generalSubTab === 'security' ? (
+                                <Shield className="text-orange-600 dark:text-orange-500" size={22} />
+                              ) : (
+                                <SettingsIcon className="text-orange-600 dark:text-orange-500" size={22} />
+                              )}
+                              {generalSubTab === 'security' ? t('settings.security') : 'ضبط إعدادات متقدمة والمظهر'}
                             </h3>
-                            <p className="text-xs text-slate-500 dark:text-gray-400 mt-1">تخصيص لغة النظام، المظهر العام، مدة الجلسة، جرس الإشعارات وإعدادات الطباعة</p>
+                            <p className="text-xs text-slate-500 dark:text-gray-400 mt-1">
+                              {generalSubTab === 'security'
+                                ? 'إعدادات قفل البصمة، الرمز السري (PIN)، ومدة الجلسة التلقائية'
+                                : 'تخصيص لغة النظام، المظهر العام، جرس الإشعارات وإعدادات الطباعة'}
+                            </p>
                           </div>
                           <button
                             type="button"
@@ -2172,7 +2187,36 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
                           </button>
                         </div>
 
-                        {/* Unified Settings Card */}
+                        {/* General / Security Sub-Tabs */}
+                        <div className="flex items-center gap-2 bg-slate-100 dark:bg-white/5 p-1.5 rounded-2xl border border-slate-200 dark:border-white/10">
+                          <button
+                            type="button"
+                            onClick={() => setGeneralSubTab('general')}
+                            className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                              generalSubTab === 'general'
+                                ? 'bg-orange-600 text-white shadow-md theme-preserve-white'
+                                : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5'
+                            }`}
+                          >
+                            <SettingsIcon size={16} />
+                            <span>الإعدادات العامة والمظهر</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setGeneralSubTab('security')}
+                            className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                              generalSubTab === 'security'
+                                ? 'bg-orange-600 text-white shadow-md theme-preserve-white'
+                                : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5'
+                            }`}
+                          >
+                            <Shield size={16} />
+                            <span>{t('settings.security')}</span>
+                          </button>
+                        </div>
+
+                        {generalSubTab === 'general' && (
+                        /* Unified Settings Card */
                         <div className="p-5 md:p-8 bg-slate-50 dark:bg-white/5 rounded-[1.5rem] sm:rounded-3xl border border-slate-200/80 dark:border-white/5 space-y-6">
 
                           {/* 1. ضبط اللغة والتحديث */}
@@ -2264,50 +2308,16 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
                             </div>
                           </div>
 
-                          {/* 3. مدة الجلسة */}
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4 border-b border-white/5">
-                            <div className="flex items-center gap-3">
-                              <div className="p-2.5 bg-orange-600/10 text-orange-500 rounded-xl">
-                                <Clock size={20} />
-                              </div>
-                              <div>
-                                <span className="font-bold text-white text-base block">تحديد مدة الجلسة والقفل التلقائي</span>
-                                <p className="text-xs text-gray-400 mt-0.5">المهلة الزمنية لإبقاء التطبيق مفتوحاً في الخلفية أو عند عدم إدخال بيانات قبل طلب البصمة</p>
-                              </div>
-                            </div>
-                            <div className="flex gap-2 bg-black/40 p-1 rounded-xl border border-white/5 self-start sm:self-center">
-                              {[5, 10, 15].map((mins) => (
-                                <button
-                                  key={mins}
-                                  type="button"
-                                  onClick={() => {
-                                    setSessionTimeout(mins);
-                                    const curSettings = JSON.parse(localStorage.getItem('snd_settings') || '{}');
-                                    curSettings.sessionTimeout = mins;
-                                    localStorage.setItem('snd_settings', JSON.stringify(curSettings));
-                                    window.dispatchEvent(new Event('snd_settings_changed'));
-                                  }}
-                                  className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                                    sessionTimeout === mins
-                                      ? 'bg-orange-600 text-white shadow-md'
-                                      : 'text-gray-400 hover:text-white'
-                                  }`}
-                                >
-                                  {mins} دقائق
-                                </button>
-                              ))}
-                            </div>
-                          </div>
 
                           {/* 4. التحكم في الجرس */}
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4 border-b border-white/5">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4 border-b border-slate-200 dark:border-white/5">
                             <div className="flex items-center gap-3">
-                              <div className="p-2.5 bg-amber-500/10 text-amber-500 rounded-xl">
+                              <div className="p-2.5 bg-amber-500/10 text-amber-600 dark:text-amber-500 rounded-xl">
                                 <Bell size={20} />
                               </div>
                               <div>
-                                <span className="font-bold text-white text-base block">جرس إشعارات التنبيه والضمان والمستحقات</span>
-                                <p className="text-xs text-gray-400 mt-0.5">التحكم بإظهار أو إخفاء زر جرس التنبيهات وإشعارات الديون والضمان بالشريط العلوي</p>
+                                <span className="font-bold text-slate-900 dark:text-white text-base block">جرس إشعارات التنبيه والضمان والمستحقات</span>
+                                <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">التحكم بإظهار أو إخفاء زر جرس التنبيهات وإشعارات الديون والضمان بالشريط العلوي</p>
                               </div>
                             </div>
                             <label className="relative inline-flex items-center cursor-pointer self-start sm:self-center">
@@ -2317,59 +2327,45 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
                                 onChange={(e) => setShowAlertsBell(e.target.checked)} 
                                 className="sr-only peer" 
                               />
-                              <div className="w-14 h-7 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-600"></div>
+                              <div className="w-14 h-7 bg-slate-300 dark:bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-600"></div>
                             </label>
                           </div>
 
                           {/* 5. إعدادات الطباعة */}
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4">
                             <div className="flex items-center gap-3">
-                              <div className="p-2.5 bg-emerald-500/10 text-emerald-500 rounded-xl">
+                              <div className="p-2.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-500 rounded-xl">
                                 <Printer size={20} />
                               </div>
                               <div>
-                                <span className="font-bold text-white text-base block">إعداد الطباعة والورق</span>
-                                <p className="text-xs text-gray-400 mt-0.5">تحديد مقاس الورق الافتراضي عند طباعة الفواتير والسندات</p>
+                                <span className="font-bold text-slate-900 dark:text-white text-base block">إعداد الطباعة والورق</span>
+                                <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">تحديد مقاس الورق الافتراضي عند طباعة الفواتير والسندات</p>
                               </div>
                             </div>
                             <div className="flex gap-2 self-start sm:self-center">
                               <select
                                 value={printPaperSize}
                                 onChange={(e) => setPrintPaperSize(e.target.value as 'A4' | '80mm')}
-                                className="bg-black/40 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white outline-none focus:border-orange-500/50 appearance-none text-right font-bold pl-8 cursor-pointer"
+                                className="bg-white dark:bg-black/40 border border-slate-300 dark:border-white/10 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-white outline-none focus:border-orange-500/50 appearance-none text-right font-bold pl-8 cursor-pointer shadow-sm"
                               >
-                                <option value="A4" className="bg-[#1c1c1c]">صفحة كاملة (عريض A4)</option>
-                                <option value="80mm" className="bg-[#1c1c1c]">ورق حراري (لفافة 80mm)</option>
+                                <option value="A4" className="bg-white dark:bg-[#1c1c1c] text-slate-900 dark:text-white">صفحة كاملة (عريض A4)</option>
+                                <option value="80mm" className="bg-white dark:bg-[#1c1c1c] text-slate-900 dark:text-white">ورق حراري (لفافة 80mm)</option>
                               </select>
                             </div>
                           </div>
 
                         </div>
-                      </div>
-                    )}
+                        )}
 
-                {activeTab === 'security' && (
-                  <div className="space-y-8 pb-8">
-                     <section className="bg-white/5 rounded-[2rem] sm:rounded-[2.5rem] border border-white/5 overflow-hidden">
-                        <div className="p-5 md:p-8 border-b border-white/5 flex items-center justify-between rtl:flex-row-reverse">
-                           <div className="flex items-center gap-3 rtl:flex-row-reverse">
-                             <Shield className="text-orange-500" size={24} />
-                             <h2 className="font-bold text-xl text-white">{t('settings.security')}</h2>
-                           </div>
-                           <button 
-                             onClick={handleSaveSettings}
-                             className="bg-orange-600 hover:bg-orange-700 text-white px-5 sm:px-8 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-2 shadow-xl"
-                           >
-                             <Save size={18} /> {t('settings.update')}
-                           </button>
-                        </div>
-                        <div className="p-5 md:p-8 space-y-8 rtl:text-right">
-                           <div className="flex items-center justify-between p-5 md:p-6 bg-black/40 rounded-[1.5rem] sm:rounded-[2rem] border border-white/5">
+                        {generalSubTab === 'security' && (
+                        <div className="p-5 md:p-8 bg-slate-50 dark:bg-white/5 rounded-[1.5rem] sm:rounded-3xl border border-slate-200/80 dark:border-white/5 space-y-6">
+
+                           <div className="flex items-center justify-between p-5 md:p-6 bg-white dark:bg-black/40 rounded-[1.5rem] sm:rounded-[2rem] border border-slate-200/80 dark:border-white/5 shadow-sm">
                              <div className="flex items-center gap-4">
-                               <div className="p-4 bg-orange-600/10 text-orange-500 rounded-2xl"><Fingerprint size={32}/></div>
+                               <div className="p-4 bg-orange-600/10 text-orange-600 dark:text-orange-500 rounded-2xl"><Fingerprint size={32}/></div>
                                <div>
-                                 <p className="font-black text-white text-lg">{t('settings.biometricLock')}</p>
-                                 <p className="text-xs text-gray-500">تسجيل دخول آمن بواسطة البصمة أو الوجه</p>
+                                 <p className="font-black text-slate-900 dark:text-white text-lg">{t('settings.biometricLock')}</p>
+                                 <p className="text-xs text-slate-500 dark:text-gray-400">تسجيل دخول آمن بواسطة البصمة أو الوجه</p>
                                  <DeviceSupportWarning type="biometric" />
                                </div>
                              </div>
@@ -2409,58 +2405,58 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
                                  }} 
                                  className="sr-only peer" 
                                />
-                               <div className="w-14 h-7 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-600"></div>
+                               <div className="w-14 h-7 bg-slate-300 dark:bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-600"></div>
                              </label>
                            </div>
 
                            <div className="space-y-6">
-                             <div className="flex items-center justify-between p-6 bg-black/40 rounded-[2rem] border border-white/5">
+                             <div className="flex items-center justify-between p-6 bg-white dark:bg-black/40 rounded-[2rem] border border-slate-200/80 dark:border-white/5 shadow-sm">
                                <div className="flex items-center gap-4">
-                                 <div className="p-4 bg-orange-600/10 text-orange-500 rounded-2xl"><Lock size={32}/></div>
+                                 <div className="p-4 bg-orange-600/10 text-orange-600 dark:text-orange-500 rounded-2xl"><Lock size={32}/></div>
                                  <div>
-                                   <p className="font-black text-white text-lg">{t('settings.pinLock')}</p>
-                                   <p className="text-xs text-gray-500">قفل التطبيق برمز حماية (PIN) خاص</p>
+                                   <p className="font-black text-slate-900 dark:text-white text-lg">{t('settings.pinLock')}</p>
+                                   <p className="text-xs text-slate-500 dark:text-gray-400">قفل التطبيق برمز حماية (PIN) خاص</p>
                                  </div>
                                </div>
                                <label className="relative inline-flex items-center cursor-pointer scale-125 mx-4">
                                  <input type="checkbox" checked={pinEnabled} onChange={(e) => setPinEnabled(e.target.checked)} className="sr-only peer" />
-                                 <div className="w-14 h-7 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-600"></div>
+                                 <div className="w-14 h-7 bg-slate-300 dark:bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-600"></div>
                                </label>
                              </div>
                              
                              {pinEnabled && (
-                               <motion.div 
+                               <motion.div
                                  initial={{ height: 0, opacity: 0 }}
                                  animate={{ height: 'auto', opacity: 1 }}
-                                 className="p-5 md:p-8 bg-black/60 rounded-[1.5rem] sm:rounded-[2.5rem] border border-orange-500/30 text-center space-y-6"
+                                 className="p-5 md:p-8 bg-white dark:bg-black/60 rounded-[1.5rem] sm:rounded-[2.5rem] border border-orange-500/30 text-center space-y-6 shadow-sm"
                                >
-                                 <label className="text-xs text-orange-500 font-black uppercase tracking-widest">تحديد الرمز السري الجديد</label>
+                                 <label className="text-xs text-orange-600 dark:text-orange-500 font-black uppercase tracking-widest">تحديد الرمز السري الجديد</label>
                                  <div className="max-w-[240px] mx-auto">
-                                   <input 
-                                     type="password" 
+                                   <input
+                                     type="password"
                                      maxLength={4}
                                      value={pinCode}
                                      onChange={(e) => setPinCode(e.target.value.replace(/\D/g, ''))}
                                      placeholder="****"
-                                     className="w-full bg-black border-2 border-white/10 rounded-2xl px-6 py-5 text-center text-5xl tracking-[0.4em] focus:border-orange-500 outline-none text-white font-mono shadow-2xl"
+                                     className="w-full bg-slate-100 dark:bg-black border-2 border-slate-300 dark:border-white/10 rounded-2xl px-6 py-5 text-center text-5xl tracking-[0.4em] focus:border-orange-500 outline-none text-slate-900 dark:text-white font-mono shadow-xl"
                                    />
                                  </div>
-                                 <p className="text-[10px] text-gray-500">سيتم طلب هذا الرمز عند فتح التطبيق</p>
+                                 <p className="text-[10px] text-slate-500 dark:text-gray-400">سيتم طلب هذا الرمز عند فتح التطبيق</p>
                                </motion.div>
-                              )}
+                             )}
 
                               {/* Card: تحديد مدة الجلسة والقفل التلقائي */}
-                              <div className="p-5 md:p-6 bg-black/40 rounded-[1.5rem] sm:rounded-[2rem] border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                              <div className="p-5 md:p-6 bg-white dark:bg-black/40 rounded-[1.5rem] sm:rounded-[2rem] border border-slate-200/80 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
                                 <div className="flex items-center gap-4">
-                                  <div className="p-4 bg-orange-600/10 text-orange-500 rounded-2xl">
+                                  <div className="p-4 bg-orange-600/10 text-orange-600 dark:text-orange-500 rounded-2xl">
                                     <Clock size={32} />
                                   </div>
                                   <div>
-                                    <p className="font-black text-white text-lg">تحديد مدة الجلسة والقفل التلقائي</p>
-                                    <p className="text-xs text-gray-500">إبقاء التطبيق مفتوحاً في الخلفية أو عند الخمول قبل طلب البصمة</p>
+                                    <p className="font-black text-slate-900 dark:text-white text-lg">تحديد مدة الجلسة والقفل التلقائي</p>
+                                    <p className="text-xs text-slate-500 dark:text-gray-400">إبقاء التطبيق مفتوحاً في الخلفية أو عند الخمول قبل طلب البصمة</p>
                                   </div>
                                 </div>
-                                <div className="flex items-center gap-2 bg-black/60 p-1.5 rounded-2xl border border-white/10 self-start sm:self-center">
+                                <div className="flex items-center gap-2 bg-slate-200/70 dark:bg-black/60 p-1.5 rounded-2xl border border-slate-200 dark:border-white/10 self-start sm:self-center">
                                   {[5, 10, 15].map((mins) => (
                                     <button
                                       key={mins}
@@ -2474,8 +2470,8 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
                                       }}
                                       className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                                         sessionTimeout === mins
-                                          ? 'bg-orange-600 text-white shadow-md'
-                                          : 'text-gray-400 hover:text-white hover:bg-white/5'
+                                          ? 'bg-orange-600 text-white shadow-md theme-preserve-white'
+                                          : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5'
                                       }`}
                                     >
                                       {mins} دقائق
@@ -2485,9 +2481,9 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
                               </div>
                            </div>
                         </div>
-                     </section>
-                  </div>
-                )}
+                        )}
+                      </div>
+                    )}
 
                 {activeTab === 'users' && activeTab !== 'main' && (
                   <div className="pb-8">

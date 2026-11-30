@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { collection, query, where, getDocs, doc, setDoc, updateDoc } from '../firebase';
 import { db } from '../firebase';
 import { localDb } from '../lib/local-db';
-import { Router, ShieldCheck, Zap, Lock, User as UserIcon, Loader2, Eye, EyeOff, Fingerprint } from 'lucide-react';
+import { ShieldCheck, Zap, Lock, User as UserIcon, Loader2, Eye, EyeOff, Fingerprint } from 'lucide-react';
 import { User } from '../types';
 import { useTranslation } from 'react-i18next';
 import { Device } from '@capacitor/device';
@@ -417,12 +417,19 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
         className="max-w-md w-full bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-white/5 rounded-3xl p-8 shadow-xl relative z-10"
       >
         <div className="flex flex-col items-center text-center space-y-6">
-          <div className="w-16 h-16 bg-orange-600 rounded-2xl flex items-center justify-center shadow-lg shadow-orange-600/25 theme-preserve-white">
-             <Router className="text-white w-8 h-8" />
+          <div className="w-16 h-16 rounded-2xl overflow-hidden shadow-lg shadow-orange-600/25 shrink-0">
+            <img
+              src="/pwa-192x192.png"
+              alt={i18n.language.startsWith('ar') ? 'إدارة مراكز الصيانة' : 'Maintenance Center'}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
           </div>
           
           <div className="space-y-1">
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">SND System</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+              {i18n.language.startsWith('ar') ? 'إدارة مراكز الصيانة' : 'Maintenance Center'}
+            </h1>
             <p className="text-slate-500 dark:text-gray-400 text-sm">{t('login.prompt')}</p>
           </div>
 

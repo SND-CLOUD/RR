@@ -14,7 +14,6 @@ import {
   Users, 
   Settings as SettingsIcon, 
   ClipboardCheck,
-  Router,
   Bell,
   LogOut,
   Cpu,
@@ -1701,11 +1700,22 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="h-screen bg-[#f8fafc] dark:bg-[#0a0a0a] flex items-center justify-center">
+      <div className="h-screen bg-[#f8fafc] dark:bg-[#0a0a0a] flex flex-col items-center justify-center gap-5 p-6">
+        <div className="w-20 h-20 rounded-3xl overflow-hidden shadow-xl shadow-orange-600/20">
+          <img
+            src="/pwa-192x192.png"
+            alt={i18n.language.startsWith('ar') ? 'إدارة مراكز الصيانة' : 'Maintenance Center'}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover"
+          />
+        </div>
+        <h2 className="text-xl font-black text-slate-900 dark:text-white font-cairo">
+          {i18n.language.startsWith('ar') ? 'إدارة مراكز الصيانة' : 'Maintenance Center'}
+        </h2>
         <motion.div 
           animate={{ rotate: 360 }}
           transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-          className="w-12 h-12 border-4 border-orange-600 border-t-transparent rounded-full"
+          className="w-10 h-10 border-4 border-orange-600 border-t-transparent rounded-full"
         />
       </div>
     );
@@ -1886,13 +1896,18 @@ export default function App() {
           <aside className="w-20 lg:w-72 bg-white dark:bg-[#0f0f0f] border-e border-slate-200/80 dark:border-white/5 flex-col hidden md:flex sticky top-0 h-screen transition-colors z-50">
           <div className="p-6 flex items-center lg:justify-start justify-center gap-3 border-b border-slate-100 dark:border-white/5">
             {shopConfig?.logoUrl ? (
-              <img src={shopConfig.logoUrl} alt="Logo" className="w-10 h-10 rounded-xl object-contain shadow-sm" />
+              <img src={shopConfig.logoUrl} alt="Logo" referrerPolicy="no-referrer" className="w-10 h-10 rounded-xl object-contain shadow-sm" />
             ) : (
-              <div className="w-10 h-10 bg-orange-600 rounded-xl flex items-center justify-center shadow-md shadow-orange-600/20 theme-preserve-white">
-                <Router className="text-white w-6 h-6" />
+              <div className="w-10 h-10 rounded-xl overflow-hidden shadow-md shadow-orange-600/20 shrink-0">
+                <img
+                  src="/pwa-192x192.png"
+                  alt={i18n.language.startsWith('ar') ? 'إدارة مراكز الصيانة' : 'Maintenance Center'}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
               </div>
             )}
-            <span className="font-black text-xl tracking-tighter text-slate-900 dark:text-white hidden lg:block truncate">{shopConfig?.shopName || 'SND SYSTEM'}</span>
+            <span className="font-black text-xl tracking-tighter text-slate-900 dark:text-white hidden lg:block truncate">{shopConfig?.shopName || (i18n.language.startsWith('ar') ? 'إدارة مراكز الصيانة' : 'Maintenance Center')}</span>
           </div>
 
           <nav className="flex-1 px-4 py-5 space-y-1.5 overflow-y-auto">
@@ -1927,10 +1942,15 @@ export default function App() {
             <div className="flex items-center gap-3">
               <div className="md:hidden flex items-center gap-2 -mr-1.5">
                  {shopConfig?.logoUrl ? (
-                   <img src={shopConfig.logoUrl} alt="Logo" className="w-8 h-8 rounded-lg object-contain" />
+                   <img src={shopConfig.logoUrl} alt="Logo" referrerPolicy="no-referrer" className="w-8 h-8 rounded-lg object-contain" />
                  ) : (
-                   <div className="w-8 h-8 bg-orange-600 rounded-lg flex items-center justify-center theme-preserve-white">
-                      <Router className="text-white w-5 h-5" />
+                   <div className="w-8 h-8 rounded-lg overflow-hidden shrink-0">
+                      <img
+                        src="/pwa-192x192.png"
+                        alt={i18n.language.startsWith('ar') ? 'إدارة مراكز الصيانة' : 'Maintenance Center'}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
                    </div>
                  )}
               </div>
