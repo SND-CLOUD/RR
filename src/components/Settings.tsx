@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { db } from '../firebase';
 import { doc, getDoc, setDoc, collection, getDocs, writeBatch, updateDoc, deleteDoc, addDoc, serverTimestamp } from '../firebase';
-import { Save, RefreshCw, Smartphone, Database, Languages, LogOut, Shield, Fingerprint, Lock, Clock, HardDrive, Download, Archive, Upload, RotateCcw, FileText, User as UserIcon, Tag, X, Cpu, Calculator, ArrowLeft, ArrowRight, Edit, Phone, Mail, Facebook, MapPin, Store, ChevronLeft, ChevronDown, Globe, Settings as SettingsIcon, CheckCircle, XCircle, Bell, Printer, SunMoon, Wrench, AlertTriangle, Cloud } from 'lucide-react';
+import { Save, RefreshCw, Smartphone, Database, Languages, LogOut, Shield, Fingerprint, Lock, Clock, HardDrive, Download, Archive, Upload, RotateCcw, FileText, User as UserIcon, Tag, X, Cpu, Calculator, ArrowLeft, ArrowRight, Edit, Phone, Mail, Facebook, MapPin, Store, ChevronLeft, ChevronDown, Globe, Settings as SettingsIcon, CheckCircle, XCircle, Bell, Printer, SunMoon, Wrench, AlertTriangle, Cloud, Info } from 'lucide-react';
 import { localDb } from '../lib/local-db';
 import { FirebaseProviderInstance } from '../data/FirebaseProvider';
 import { LocalProviderInstance } from '../data/LocalProvider';
@@ -16,6 +16,7 @@ import AccountingInputs from './AccountingInputs';
 import AdvancedDatabaseMaintenance from './AdvancedDatabaseMaintenance';
 import DocumentOutputsManager from './DocumentOutputsManager';
 import CloudRestorePointsPanel from './CloudRestorePointsPanel';
+import AboutProgramTab from './AboutProgramTab';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Filesystem, Directory } from '@capacitor/filesystem';
@@ -92,6 +93,7 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
     if (catId === 'categories-engineers') return hasPermission('settings_devices_engineers', 'view');
     if (catId === 'advanced-management') return user.role === 'admin' || user.isPrimary || hasPermission('settings_advanced_management', 'view') || canViewBackupSync || canViewRestorePoints || canViewPrintManagement;
     if (catId === 'users') return true;
+    if (catId === 'about') return true;
     return true;
   };
   
@@ -99,7 +101,7 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
   const [customerCounter, setCustomerCounter] = useState(0);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<{ active: boolean; value: number; label: string }>({ active: false, value: 0, label: '' });
-  const [activeTab, setActiveTab ] = useState<'main' | 'general' | 'backup' | 'users' | 'categories-engineers' | 'accounting-inputs' | 'advanced-management'>('main');
+  const [activeTab, setActiveTab ] = useState<'main' | 'general' | 'backup' | 'users' | 'categories-engineers' | 'accounting-inputs' | 'advanced-management' | 'about'>('main');
   const [backupSubTab, setBackupSubTab] = useState<'list' | 'stats' | 'backup_manual' | 'export' | 'import' | 'archive' | 'reset' | 'audit' | 'restore_points'>('list');
   const [advancedDbView, setAdvancedDbView] = useState<'list' | 'stats' | 'backup_manual' | 'export' | 'import' | 'archive' | 'reset' | 'audit' | 'restore_points'>('list');
   const [advancedTab, setAdvancedTab] = useState<'database' | 'devices'>('database');
@@ -2031,7 +2033,8 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
     { id: 'advanced-management', title: 'إدارة متقدمة', icon: Database, color: 'text-indigo-500', bg: 'bg-indigo-500/10' },
     { id: 'accounting-inputs', title: 'مدخلات البيانات الرئيسية', icon: Calculator, color: 'text-amber-500', bg: 'bg-amber-500/10' },
     { id: 'categories-engineers', title: 'تصنيفات الأجهزة والمهندسين', icon: Cpu, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-    { id: 'users', title: t('settings.users'), icon: Smartphone, color: 'text-purple-500', bg: 'bg-purple-500/10' }
+    { id: 'users', title: t('settings.users'), icon: Smartphone, color: 'text-purple-500', bg: 'bg-purple-500/10' },
+    { id: 'about', title: i18n.language.startsWith('en') ? 'About the App' : 'عن البرنامج', icon: Info, color: 'text-orange-500', bg: 'bg-orange-500/10' }
   ];
 
   return (
@@ -2086,7 +2089,11 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
               <div className="flex-1">
                 <h3 className="font-bold text-sm text-white">{cat.title}</h3>
                 <p className="text-[9px] text-gray-500 mt-0.5">
-                  {cat.id === 'general' ? 'اللغة، المظهر، الأمان، مدة الجلسة، جرس الإشعارات والطباعة' : 'إعدادات القسم وتحكم متقدم'}
+                  {cat.id === 'general'
+                    ? 'اللغة، المظهر، الأمان، مدة الجلسة، جرس الإشعارات والطباعة'
+                    : cat.id === 'about'
+                      ? (i18n.language.startsWith('en') ? 'User guide, version info, FAQ & support' : 'إرشادات الاستخدام، معلومات النسخة، والأسئلة الشائعة')
+                      : 'إعدادات القسم وتحكم متقدم'}
                 </p>
               </div>
               <div className="text-gray-600 group-hover:text-white transition-colors text-sm">
@@ -2145,6 +2152,7 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
                       {activeTab === 'categories-engineers' && 'تصنيفات الأجهزة والمهندسين'}
                       
                       {activeTab === 'advanced-management' && 'إدارة متقدمة'}
+                      {activeTab === 'about' && (i18n.language.startsWith('en') ? 'About the App' : 'عن البرنامج')}
                     </h1>
                   </div>
                 </div>
@@ -4386,6 +4394,9 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
     </AnimatePresence>
   </div>
 )}
+                    {activeTab === 'about' && (
+                      <AboutProgramTab user={user} shopConfig={shopConfig} dbMode={dbMode} />
+                    )}
                   </>
                 )}
               </div>
