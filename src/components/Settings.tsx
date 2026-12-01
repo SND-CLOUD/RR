@@ -77,7 +77,16 @@ const TABLE_ARABIC_NAMES: Record<string, string> = {
   deleted_records: 'شواهد الحذف والتدمير السحابي',
 };
 
-export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignOut, onNavigateToAdvancedMaintenance }: { user: User, shopConfig: ShopConfig | null, onShopConfigUpdate?: (config: any) => void, onSignOut?: () => void, onNavigateToAdvancedMaintenance?: () => void }) {
+export interface SettingsInitialTarget {
+  tab?: 'main' | 'general' | 'users' | 'categories-engineers' | 'accounting-inputs' | 'advanced-management' | 'about';
+  generalSubTab?: 'general' | 'security';
+  categoriesModal?: 'categories' | 'engineers' | null;
+  accountingModal?: 'accounting' | 'details' | null;
+  advancedModal?: 'database-sync' | 'database-backup' | 'devices' | 'advanced-maintenance' | 'print-management' | null;
+  advancedDbView?: 'list' | 'stats' | 'backup_manual' | 'export' | 'import' | 'archive' | 'restore_points';
+}
+
+export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignOut, onNavigateToAdvancedMaintenance, initialTarget, onClearInitialProps }: { user: User, shopConfig: ShopConfig | null, onShopConfigUpdate?: (config: any) => void, onSignOut?: () => void, onNavigateToAdvancedMaintenance?: () => void, initialTarget?: SettingsInitialTarget | null, onClearInitialProps?: () => void }) {
   const { t, i18n } = useTranslation();
   const { hasPermission } = usePermissions(user);
   const hasHybridDbPermission = user.role === 'admin' || user.role === 'manager' || !!user.permissions?.settings_hybrid_db?.view;
@@ -118,6 +127,59 @@ export default function Settings({ user, shopConfig, onShopConfigUpdate, onSignO
   const [activeAdvancedManagementModal, setActiveAdvancedManagementModal] = useState<'database-sync' | 'database-backup' | 'devices' | 'advanced-maintenance' | 'print-management' | null>(null);
   const [generalSubTab, setGeneralSubTab] = useState<'general' | 'security'>('general');
   const [activeGeneralModal, setActiveGeneralModal] = useState<'language' | 'details' | 'advanced' | 'database' | null>(null);
+
+  useEffect(() => {
+    if (!initialTarget) return;
+    const targetTab = initialTarget.tab || 'main';
+    setActiveCategoriesEngineersModal(null);
+    setActiveAccountingInputsModal(null);
+    setActiveAdvancedManagementModal(null);
+    setAdvancedDbView('list');
+
+    if (!canShowCategory(targetTab)) {
+      setActiveTab('main');
+      onClearInitialProps?.();
+      return;
+    }
+
+    setActiveTab(targetTab);
+
+    if (targetTab === 'general') {
+      setGeneralSubTab(initialTarget.generalSubTab || 'general');
+    } else if (targetTab === 'categories-engineers') {
+      setActiveCategoriesEngineersModal(initialTarget.categoriesModal || null);
+    } else if (targetTab === 'accounting-inputs') {
+      setActiveAccountingInputsModal(initialTarget.accountingModal || null);
+    } else if (targetTab === 'advanced-management') {
+      const modal = initialTarget.advancedModal || null;
+      if (modal === 'database-backup' && (canViewBackupSync || canViewRestorePoints)) {
+        setAdvancedTab('database');
+        setAdvancedDbSubTab('backup');
+        setActiveAdvancedManagementModal('database-backup');
+        const dbView = initialTarget.advancedDbView || 'list';
+        if (dbView === 'restore_points' && !canViewRestorePoints) {
+          setAdvancedDbView('list');
+        } else if (dbView !== 'restore_points' && dbView !== 'list' && !canViewBackupSync) {
+          setAdvancedDbView('list');
+        } else {
+          setAdvancedDbView(dbView);
+        }
+      } else if (modal === 'database-sync') {
+        setAdvancedTab('database');
+        setAdvancedDbSubTab('sync');
+        setActiveAdvancedManagementModal('database-sync');
+      } else if (modal === 'devices') {
+        setAdvancedTab('devices');
+        setActiveAdvancedManagementModal('devices');
+      } else if (modal === 'print-management' && canViewPrintManagement) {
+        setActiveAdvancedManagementModal('print-management');
+      } else if (modal === 'advanced-maintenance' && canViewAdvancedMaintenance) {
+        setActiveAdvancedManagementModal('advanced-maintenance');
+      }
+    }
+
+    onClearInitialProps?.();
+  }, [initialTarget]);
   
   // Database configuration states
   const [dbMode, setDbMode] = useState<'LOCAL' | 'CLOUD' | 'AUTO'>('LOCAL');

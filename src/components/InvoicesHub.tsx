@@ -49,6 +49,13 @@ export default function InvoicesHub({
   const [showOtherServices, setShowOtherServices] = useState<boolean>(Boolean(initialState?.showOtherServices));
   const [showManagement, setShowManagement] = useState<boolean>(Boolean(initialState?.showManagement && canViewInvoices));
 
+  useEffect(() => {
+    if (initialState) {
+      setShowOtherServices(Boolean(initialState.showOtherServices));
+      setShowManagement(Boolean(initialState.showManagement && canViewInvoices));
+    }
+  }, [initialState, canViewInvoices]);
+
   // Compact dropdown states used only when showManagement === true
   const [openDropdown, setOpenDropdown] = useState<'devices' | 'other' | null>(null);
   const dropdownsContainerRef = useRef<HTMLDivElement>(null);

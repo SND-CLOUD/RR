@@ -15,11 +15,18 @@ import { deleteInvoiceWithCascade, checkIsPurchase, checkIsSale } from '../lib/i
 import { getItemBillableCost, isItemRefusedOrFailed } from '../lib/billableService';
 import { resolveLiveInvoiceNumber, resolveVoucherDynamicStatement } from '../lib/voucherDisplayService';
 
-export default function SearchInvoice({ onBack, user }: { onBack?: () => void, user: any }) {
+export default function SearchInvoice({ onBack, user, initialTab, onClearInitialProps }: { onBack?: () => void; user: any; initialTab?: 'customer' | 'invoice' | 'voucher' | 'report'; onClearInitialProps?: () => void }) {
   const { t } = useTranslation();
   
   // Tab states: 'customer' | 'invoice' | 'voucher' | 'report'
-  const [activeTab, setActiveTab] = useState<'customer' | 'invoice' | 'voucher' | 'report'>('customer');
+  const [activeTab, setActiveTab] = useState<'customer' | 'invoice' | 'voucher' | 'report'>(initialTab || 'customer');
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+      onClearInitialProps?.();
+    }
+  }, [initialTab]);
 
   // Customer search settings
   const [customerSearchMode, setCustomerSearchMode] = useState<'name' | 'phone'>('name');

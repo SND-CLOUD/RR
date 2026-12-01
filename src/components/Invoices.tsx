@@ -16,6 +16,7 @@ import { ProviderFactory } from '../data/ProviderFactory';
 import { deleteInvoiceWithCascade, checkIsPurchase, checkIsSale, restoreItemSparePartsToStock } from '../lib/invoiceCascadeService';
 import { calculateInvoiceBillableTotal } from '../lib/billableService';
 import { useBackHandler } from '../hooks/useBackHandler';
+import PrintPreviewOverlay from './PrintPreviewOverlay';
 
 export default function Invoices({ 
   user, 
@@ -39,9 +40,13 @@ export default function Invoices({
   const [subview, setSubview] = useState<'list' | 'detail_action'>('list');
   const [showTimeFilters, setShowTimeFilters] = useState(false);
 
+  const [previewData, setPreviewData] = useState<{ type: 'invoice'; data: any } | null>(null);
+
   // Back handler for android / web navigation
   useBackHandler(true, () => {
-    if (subview === 'detail_action') {
+    if (previewData) {
+      setPreviewData(null);
+    } else if (subview === 'detail_action') {
       setSubview('list');
     } else {
       onBack();
@@ -128,6 +133,40 @@ export default function Invoices({
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
+  };
+
+  const handlePrintInvoiceEntry = async (inv: Invoice) => {
+    const isPur = isPurchaseInvoice(inv) || checkIsPurchase(inv);
+    const isSale = isSaleInvoice(inv) || checkIsSale(inv);
+    const resolvedTmpl = isPur
+      ? 'purchase'
+      : isSale
+        ? ((inv as any).invoiceType || (inv as any).templateType || 'sale_parts')
+        : 'entry';
+
+    let phone = (inv as any).customerPhone || '';
+    if (!phone && inv.customerId) {
+      try {
+        const custSnap = await getDoc(doc(db, 'customers', inv.customerId));
+        if (custSnap.exists()) {
+          phone = (custSnap.data() as any)?.phone1 || '';
+        }
+      } catch {
+        // Ignore customer lookup errors; fallback to existing phone
+      }
+    }
+
+    setPreviewData({
+      type: 'invoice',
+      data: {
+        invoice: {
+          ...inv,
+          customerPhone: phone
+        },
+        items: getItemsForInvoice(inv),
+        templateType: resolvedTmpl
+      }
+    });
   };
 
   // Helper date parser
@@ -1370,10 +1409,15 @@ export default function Invoices({
                             </td>
                           )}
 
-                          {/* Print Button (Placeholder) */}
+                          {/* Print Entry Invoice Button */}
                           {canPrintInvoices && (
                             <td className="p-4 text-center whitespace-nowrap">
-                              <button className="p-2 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white rounded-lg transition-all cursor-pointer">
+                              <button
+                                type="button"
+                                onClick={() => handlePrintInvoiceEntry(inv)}
+                                className="p-2 bg-white/5 hover:bg-orange-500/20 text-gray-400 hover:text-orange-400 rounded-lg transition-all cursor-pointer"
+                                title="معاينة وطباعة فاتورة الدخول"
+                              >
                                 <Printer size={16} />
                               </button>
                             </td>
@@ -2187,6 +2231,15 @@ export default function Invoices({
           </div>
         )}
       </AnimatePresence>
+      {previewData && (
+        <PrintPreviewOverlay
+          type={previewData.type}
+          data={previewData.data}
+          onClose={() => setPreviewData(null)}
+          shopConfig={shopConfig}
+          user={user}
+        />
+      )}
     </div>
   );
 }

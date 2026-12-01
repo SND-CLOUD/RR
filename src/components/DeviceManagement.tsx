@@ -14,9 +14,16 @@ import ApprovalAndParts from './movement/ApprovalAndParts';
 import Maintenance from './movement/Maintenance';
 import { useBackHandler } from '../hooks/useBackHandler';
 
-export default function DeviceManagement({ user, onBack, shopConfig }: { user: User; onBack: () => void; shopConfig: ShopConfig | null }) {
+export default function DeviceManagement({ user, onBack, shopConfig, initialSubview, onClearInitialProps }: { user: User; onBack: () => void; shopConfig: ShopConfig | null; initialSubview?: 'hub' | 'active_devices' | 'ready_exit' | 'delivered'; onClearInitialProps?: () => void }) {
   // Navigation State
-  const [subview, setSubview] = useState<'hub' | 'active_devices' | 'ready_exit' | 'delivered' | 'inspection_form' | 'approval_form' | 'maintenance_form'>('hub');
+  const [subview, setSubview] = useState<'hub' | 'active_devices' | 'ready_exit' | 'delivered' | 'inspection_form' | 'approval_form' | 'maintenance_form'>(initialSubview || 'hub');
+
+  useEffect(() => {
+    if (initialSubview) {
+      setSubview(initialSubview);
+      onClearInitialProps?.();
+    }
+  }, [initialSubview]);
 
   useBackHandler(subview !== 'hub', () => {
     if (['inspection_form', 'approval_form', 'maintenance_form'].includes(subview)) {

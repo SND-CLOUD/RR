@@ -29,7 +29,7 @@ const WhatsAppIcon = (props: React.SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-export default function Customers({ user, shopConfig, onBack }: { user: SystemUser; shopConfig: ShopConfig | null; onBack?: () => void }) {
+export default function Customers({ user, shopConfig, onBack, initialShowAddModal, onClearInitialProps }: { user: SystemUser; shopConfig: ShopConfig | null; onBack?: () => void; initialShowAddModal?: boolean; onClearInitialProps?: () => void }) {
   const { t } = useTranslation();
   const { hasPermission, canAdd, canEdit, canDelete, canPrint } = usePermissions(user, 'customers');
 
@@ -73,8 +73,17 @@ export default function Customers({ user, shopConfig, onBack }: { user: SystemUs
   const [selectedLogInvoice, setSelectedLogInvoice] = useState<any | null>(null);
 
   // "Add Customer" modal states
-  const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [showAddCustomer, setShowAddCustomer] = useState(Boolean(initialShowAddModal && canAdd));
   const [isAddingInProcess, setIsAddingInProcess] = useState(false);
+
+  useEffect(() => {
+    if (initialShowAddModal) {
+      if (canAdd) {
+        setShowAddCustomer(true);
+      }
+      onClearInitialProps?.();
+    }
+  }, [initialShowAddModal, canAdd]);
 
   // "Edit Customer Info" states
   const [isEditingMode, setIsEditingMode] = useState(false);

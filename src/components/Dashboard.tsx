@@ -35,7 +35,27 @@ import {
   ArrowRightLeft,
   Landmark,
   CornerDownLeft,
-  Percent
+  Percent,
+  Shield,
+  Printer,
+  Cloud,
+  HardDrive,
+  Download,
+  Upload,
+  Archive,
+  Store,
+  Calculator,
+  Info,
+  UserPlus,
+  Receipt,
+  Coins,
+  TrendingDown,
+  Wallet,
+  Sparkles,
+  Boxes,
+  Activity,
+  RefreshCw,
+  UserCheck
 } from 'lucide-react';
 import { collection, query, where, getDocs, onSnapshot, orderBy } from '../firebase';
 import { db } from '../firebase';
@@ -63,10 +83,26 @@ export interface QuickJumpTarget {
     | 'advanced-database-maintenance'
     | 'alerts';
   subView?: 'hub' | 'entry';
+  approvalSubTab?: 'approval' | 'parts';
+  invoicesInitialState?: { showOtherServices: boolean; showManagement: boolean };
+  deviceMgmtSubview?: 'hub' | 'active_devices' | 'ready_exit' | 'delivered';
   vaultSegment?: 'dashboard' | 'receipt' | 'payment' | 'discounts' | 'transfer' | 'funds' | 'reports';
+  vaultReportSubSegment?: 'revenues' | 'expenses' | 'profits' | 'fund-balances' | 'outstanding-debts';
   vaultShowAddModal?: boolean;
+  customersShowAddModal?: boolean;
   otherServicesTab?: 'hub' | 'software' | 'maintenance' | 'parts' | 'purchase' | 'catalog' | 'stock';
   inventoryMode?: 'hub' | 'parts_stock' | 'catalog' | 'devices_stock';
+  reportsSection?: 'devices' | 'financial';
+  reportsSubView?: 'none' | 'in-shop' | 'delivered';
+  reportsModal?: 'financial' | 'comprehensive' | 'device-summary';
+  searchTab?: 'customer' | 'invoice' | 'voucher' | 'report';
+  settingsTab?: 'main' | 'general' | 'users' | 'categories-engineers' | 'accounting-inputs' | 'advanced-management' | 'about';
+  settingsGeneralSubTab?: 'general' | 'security';
+  settingsCategoriesModal?: 'categories' | 'engineers' | null;
+  settingsAccountingModal?: 'accounting' | 'details' | null;
+  settingsAdvancedModal?: 'database-sync' | 'database-backup' | 'devices' | 'advanced-maintenance' | 'print-management' | null;
+  settingsAdvancedDbView?: 'list' | 'stats' | 'backup_manual' | 'export' | 'import' | 'archive' | 'restore_points';
+  advMaintenanceSection?: 'vouchers' | 'customers' | 'invoices' | 'other' | 'comprehensive' | 'parts' | 'batches';
 }
 
 interface QuickJumpItem {
@@ -193,8 +229,20 @@ export default function Dashboard({
     const canAddVault = !user || hasPermission('vault', 'add');
     const canVaultAdvanced = !user || user.isPrimary || user.role === 'admin' || hasPermission('vault', 'advancedView');
     const canViewCustomers = !user || hasPermission('customers', 'view');
+    const canAddCustomers = !user || user.isPrimary || user.role === 'admin' || hasPermission('customers', 'add');
     const canViewReports = !user || hasPermission('reports', 'view');
-    const canViewSettings = !user || hasPermission('settings', 'view');
+    const canViewReportsFinancial = !user || (user.role === 'admin'
+      ? user.permissions?.reports_financial?.view !== false
+      : !!user.permissions?.reports_financial?.view);
+    const canViewReportsComprehensive = !user || user.isPrimary || (user.permissions?.reports_comprehensive?.view !== undefined
+      ? !!user.permissions.reports_comprehensive.view
+      : hasPermission('reports_comprehensive', 'view'));
+    const canSettingsMainData = !user || hasPermission('settings_main_data', 'view');
+    const canSettingsDevicesEngineers = !user || hasPermission('settings_devices_engineers', 'view');
+    const canSettingsBackupSync = !user || user.role === 'admin' || user.isPrimary || hasPermission('settings_backup_sync', 'view');
+    const canSettingsRestorePoints = !user || user.isPrimary || hasPermission('settings_restore_points', 'view');
+    const canSettingsPrintMgmt = !user || user.role === 'admin' || user.isPrimary || hasPermission('print_management', 'view');
+    const canSettingsAdvMgmt = !user || user.role === 'admin' || user.isPrimary || hasPermission('settings_advanced_management', 'view') || canSettingsBackupSync || canSettingsRestorePoints || canSettingsPrintMgmt;
     const canViewDeviceMgmt = !user || user.isPrimary || user.role === 'admin' || hasPermission('settings_device_management', 'view');
     const canViewAdvMaint = !user || user.isPrimary || user.role === 'admin' || hasPermission('settings_advanced_maintenance', 'view');
 
@@ -208,7 +256,7 @@ export default function Dashboard({
         icon: <FilePlus size={16} />,
         iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
         target: { tab: 'device-intake', subView: 'entry' },
-        isAllowed: canViewInventory
+        isAllowed: true
       },
       {
         id: 'qj-device-intake-hub',
@@ -218,7 +266,7 @@ export default function Dashboard({
         icon: <ArrowDownToLine size={16} />,
         iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
         target: { tab: 'device-intake', subView: 'hub' },
-        isAllowed: canViewInventory
+        isAllowed: true
       },
       {
         id: 'qj-device-movement',
@@ -228,27 +276,37 @@ export default function Dashboard({
         icon: <SettingsIcon size={16} />,
         iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
         target: { tab: 'device-movement' },
-        isAllowed: canViewInventory
+        isAllowed: true
       },
       {
         id: 'qj-inspection',
         label: 'فحص الأجهزة',
         category: 'إجراءات الصيانة',
-        keywords: ['فحص', 'الأجهزة', 'أولي', 'inspection'],
+        keywords: ['فحص', 'الأجهزة', 'أولي', 'تشخيص', 'inspection'],
         icon: <ClipboardCheck size={16} />,
         iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
         target: { tab: 'inspection' },
-        isAllowed: canViewInventory
+        isAllowed: true
       },
       {
         id: 'qj-approval',
-        label: 'انتظار الموافقة والقطع',
+        label: 'انتظار الموافقة من العميل',
         category: 'إجراءات الصيانة',
-        keywords: ['موافقة', 'الموافقة', 'القطع', 'approval'],
+        keywords: ['موافقة', 'الموافقة', 'العميل', 'approval'],
         icon: <Clock size={16} />,
         iconBg: 'bg-yellow-500/15 text-yellow-600 dark:text-yellow-400',
-        target: { tab: 'approval' },
-        isAllowed: canViewInventory
+        target: { tab: 'approval', approvalSubTab: 'approval' },
+        isAllowed: true
+      },
+      {
+        id: 'qj-approval-parts',
+        label: 'انتظار قطع الغيار (توفير القطع)',
+        category: 'إجراءات الصيانة',
+        keywords: ['انتظار', 'قطع', 'غيار', 'توفير', 'موافقة', 'parts', 'awaiting'],
+        icon: <Package size={16} />,
+        iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+        target: { tab: 'approval', approvalSubTab: 'parts' },
+        isAllowed: true
       },
       {
         id: 'qj-maintenance',
@@ -258,7 +316,7 @@ export default function Dashboard({
         icon: <Wrench size={16} />,
         iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
         target: { tab: 'maintenance' },
-        isAllowed: canViewInventory
+        isAllowed: true
       },
       {
         id: 'qj-device-exit',
@@ -268,26 +326,78 @@ export default function Dashboard({
         icon: <ArrowUpFromLine size={16} />,
         iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
         target: { tab: 'device-exit' },
-        isAllowed: canViewInventory
+        isAllowed: true
       },
       {
         id: 'qj-invoices',
-        label: 'الفواتير (إصدار وإدارة الفواتير)',
+        label: 'الفواتير (الشاشة الرئيسية للفواتير)',
         category: 'الفواتير',
-        keywords: ['فواتير', 'فاتورة', 'صيانة', 'خدمات', 'أخرى', 'تعديل', 'invoices'],
+        keywords: ['فواتير', 'فاتورة', 'صيانة', 'خدمات', 'أخرى', 'invoices'],
         icon: <FileText size={16} />,
         iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
         target: { tab: 'invoices' },
         isAllowed: canViewInvoices
       },
       {
+        id: 'qj-invoices-management',
+        label: 'إدارة الفواتير (عرض وتعديل وحذف وطباعة)',
+        category: 'الفواتير',
+        keywords: ['إدارة', 'الفواتير', 'تعديل', 'حذف', 'طباعة', 'سجل', 'invoices', 'management'],
+        icon: <FileText size={16} />,
+        iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        target: { tab: 'invoices', invoicesInitialState: { showOtherServices: false, showManagement: true } },
+        isAllowed: canViewInvoices
+      },
+      {
+        id: 'qj-invoices-other-hub',
+        label: 'خدمات أخرى (فواتير المبيعات والمشتريات)',
+        category: 'فواتير أخرى',
+        keywords: ['خدمات', 'أخرى', 'مبيعات', 'مشتريات', 'فواتير', 'other'],
+        icon: <Layers size={16} />,
+        iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+        target: { tab: 'invoices', invoicesInitialState: { showOtherServices: true, showManagement: false } },
+        isAllowed: true
+      },
+
+      // إدارة الأجهزة
+      {
         id: 'qj-device-management',
-        label: 'إدارة الأجهزة',
+        label: 'إدارة الأجهزة (مركز الحوكمة)',
         category: 'الأجهزة',
-        keywords: ['أجهزة', 'حالات', 'إدارة', 'devices'],
+        keywords: ['أجهزة', 'حالات', 'إدارة', 'حوكمة', 'devices'],
         icon: <Smartphone size={16} />,
         iconBg: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
-        target: { tab: 'device-management' },
+        target: { tab: 'device-management', deviceMgmtSubview: 'hub' },
+        isAllowed: canViewDeviceMgmt
+      },
+      {
+        id: 'qj-dev-mgmt-active',
+        label: 'إدارة الأجهزة — الأجهزة النشطة بالورشة',
+        category: 'الأجهزة',
+        keywords: ['أجهزة', 'نشطة', 'قيد', 'الفحص', 'الصيانة', 'active'],
+        icon: <Activity size={16} />,
+        iconBg: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+        target: { tab: 'device-management', deviceMgmtSubview: 'active_devices' },
+        isAllowed: canViewDeviceMgmt
+      },
+      {
+        id: 'qj-dev-mgmt-ready',
+        label: 'إدارة الأجهزة — أجهزة جاهزة للتسليم',
+        category: 'الأجهزة',
+        keywords: ['أجهزة', 'جاهزة', 'تسليم', 'خروج', 'ready'],
+        icon: <CheckCircle size={16} />,
+        iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        target: { tab: 'device-management', deviceMgmtSubview: 'ready_exit' },
+        isAllowed: canViewDeviceMgmt
+      },
+      {
+        id: 'qj-dev-mgmt-delivered',
+        label: 'إدارة الأجهزة — سجل الأجهزة المسلمة',
+        category: 'الأجهزة',
+        keywords: ['أجهزة', 'مسلمة', 'خارجة', 'سجل', 'delivered'],
+        icon: <CheckCircle2 size={16} />,
+        iconBg: 'bg-purple-500/15 text-purple-600 dark:text-purple-400',
+        target: { tab: 'device-management', deviceMgmtSubview: 'delivered' },
         isAllowed: canViewDeviceMgmt
       },
 
@@ -300,7 +410,7 @@ export default function Dashboard({
         icon: <Cpu size={16} />,
         iconBg: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400',
         target: { tab: 'other-services', otherServicesTab: 'software' },
-        isAllowed: canViewInvoices || canViewInventory
+        isAllowed: true
       },
       {
         id: 'qj-other-maintenance',
@@ -310,7 +420,7 @@ export default function Dashboard({
         icon: <Wrench size={16} />,
         iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
         target: { tab: 'other-services', otherServicesTab: 'maintenance' },
-        isAllowed: canViewInvoices || canViewInventory
+        isAllowed: true
       },
       {
         id: 'qj-other-parts',
@@ -320,7 +430,7 @@ export default function Dashboard({
         icon: <Tag size={16} />,
         iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
         target: { tab: 'other-services', otherServicesTab: 'parts' },
-        isAllowed: canViewInvoices || canViewInventory
+        isAllowed: true
       },
       {
         id: 'qj-other-purchase',
@@ -330,7 +440,29 @@ export default function Dashboard({
         icon: <ShoppingCart size={16} />,
         iconBg: 'bg-purple-500/15 text-purple-600 dark:text-purple-400',
         target: { tab: 'other-services', otherServicesTab: 'purchase' },
-        isAllowed: canViewInvoices || canViewInventory
+        isAllowed: true
+      },
+
+      // المخزون
+      {
+        id: 'qj-inventory',
+        label: 'المخزون وأقسامه (الشاشة الرئيسية)',
+        category: 'المخزون',
+        keywords: ['مخزون', 'قطع', 'جرد', 'أقسام', 'inventory'],
+        icon: <Boxes size={16} />,
+        iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+        target: { tab: 'inventory', inventoryMode: 'hub' },
+        isAllowed: canViewInventory
+      },
+      {
+        id: 'qj-other-stock',
+        label: 'مخزون ودفوعات القطع والملحقات',
+        category: 'المخزون',
+        keywords: ['مخزون', 'دفوعات', 'المحل', 'قطع', 'تشليح', 'stock'],
+        icon: <Package size={16} />,
+        iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+        target: { tab: 'inventory', inventoryMode: 'parts_stock' },
+        isAllowed: canViewInventory
       },
       {
         id: 'qj-other-catalog',
@@ -343,13 +475,13 @@ export default function Dashboard({
         isAllowed: canViewInventory
       },
       {
-        id: 'qj-other-stock',
-        label: 'مخزون ودفوعات المحل',
+        id: 'qj-inventory-devices',
+        label: 'مخزون أجهزة العملاء في المحل (جرد الورشة)',
         category: 'المخزون',
-        keywords: ['مخزون', 'دفوعات', 'المحل', 'stock'],
-        icon: <Package size={16} />,
-        iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
-        target: { tab: 'inventory', inventoryMode: 'parts_stock' },
+        keywords: ['مخزون', 'أجهزة', 'عملاء', 'جرد', 'المحل', 'ورشة', 'devices'],
+        icon: <Smartphone size={16} />,
+        iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+        target: { tab: 'inventory', inventoryMode: 'devices_stock' },
         isAllowed: canViewInventory
       },
 
@@ -436,12 +568,52 @@ export default function Dashboard({
       },
       {
         id: 'qj-vault-reports',
-        label: 'تقارير الحسابات',
+        label: 'تقارير الحسابات — الإيرادات والمداخيل',
         category: 'الحسابات المتقدمة',
-        keywords: ['تقارير', 'أرباح', 'إيرادات', 'مصروفات', 'مستحقات', 'reports'],
-        icon: <BarChart3 size={16} />,
+        keywords: ['تقارير', 'حسابات', 'إيرادات', 'مداخيل', 'مقبوضات', 'revenues', 'reports'],
+        icon: <TrendingUp size={16} />,
+        iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        target: { tab: 'vault', vaultSegment: 'reports', vaultReportSubSegment: 'revenues' },
+        isAllowed: canViewVault && canVaultAdvanced
+      },
+      {
+        id: 'qj-vault-rep-expenses',
+        label: 'تقارير الحسابات — المصروفات والمدفوعات',
+        category: 'الحسابات المتقدمة',
+        keywords: ['تقارير', 'مصروفات', 'مدفوعات', 'نفقات', 'صرف', 'expenses'],
+        icon: <TrendingDown size={16} />,
+        iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+        target: { tab: 'vault', vaultSegment: 'reports', vaultReportSubSegment: 'expenses' },
+        isAllowed: canViewVault && canVaultAdvanced
+      },
+      {
+        id: 'qj-vault-rep-profits',
+        label: 'تقارير الحسابات — الأرباح والصافي',
+        category: 'الحسابات المتقدمة',
+        keywords: ['تقارير', 'أرباح', 'صافي', 'ربح', 'خسارة', 'profits'],
+        icon: <Coins size={16} />,
         iconBg: 'bg-purple-500/15 text-purple-600 dark:text-purple-400',
-        target: { tab: 'vault', vaultSegment: 'reports' },
+        target: { tab: 'vault', vaultSegment: 'reports', vaultReportSubSegment: 'profits' },
+        isAllowed: canViewVault && canVaultAdvanced
+      },
+      {
+        id: 'qj-vault-rep-balances',
+        label: 'تقارير الحسابات — أرصدة كتل الصناديق والسيولة',
+        category: 'الحسابات المتقدمة',
+        keywords: ['تقارير', 'أرصدة', 'صناديق', 'تدفق', 'نقدي', 'سيولة', 'balances'],
+        icon: <Wallet size={16} />,
+        iconBg: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+        target: { tab: 'vault', vaultSegment: 'reports', vaultReportSubSegment: 'fund-balances' },
+        isAllowed: canViewVault && canVaultAdvanced
+      },
+      {
+        id: 'qj-vault-rep-debts',
+        label: 'تقارير الحسابات — المديونيات والحقوق المعلقة',
+        category: 'الحسابات المتقدمة',
+        keywords: ['تقارير', 'مديونيات', 'ديون', 'مستحقات', 'حقوق', 'معلقة', 'debts'],
+        icon: <Receipt size={16} />,
+        iconBg: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+        target: { tab: 'vault', vaultSegment: 'reports', vaultReportSubSegment: 'outstanding-debts' },
         isAllowed: canViewVault && canVaultAdvanced
       },
       {
@@ -455,37 +627,101 @@ export default function Dashboard({
         isAllowed: true
       },
 
-      // الشاشات العامة والإدارية
+      // العملاء
       {
         id: 'qj-customers',
         label: 'العملاء',
         category: 'العملاء',
-        keywords: ['عميل', 'عملاء', 'زبائن', 'customers'],
+        keywords: ['عميل', 'عملاء', 'زبائن', 'كشف', 'customers'],
         icon: <Users size={16} />,
         iconBg: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
         target: { tab: 'customers' },
         isAllowed: canViewCustomers
       },
       {
-        id: 'qj-inventory',
-        label: 'المخزون وتقارير القطع',
-        category: 'المخزون',
-        keywords: ['مخزون', 'قطع', 'جرد', 'inventory'],
-        icon: <Package size={16} />,
-        iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
-        target: { tab: 'inventory' },
-        isAllowed: canViewInventory
+        id: 'qj-customers-add',
+        label: 'إضافة عميل جديد',
+        category: 'العملاء',
+        keywords: ['إضافة', 'عميل', 'جديد', 'زبون', 'تسجيل', 'add customer'],
+        icon: <UserPlus size={16} />,
+        iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        target: { tab: 'customers', customersShowAddModal: true },
+        isAllowed: canViewCustomers && canAddCustomers
       },
+
+      // التقارير
       {
         id: 'qj-reports',
-        label: 'التقارير الشاملة',
+        label: 'التقارير الشاملة (الورشة والأجهزة)',
         category: 'التقارير',
-        keywords: ['تقرير', 'تقارير', 'إحصائيات', 'reports'],
+        keywords: ['تقرير', 'تقارير', 'إحصائيات', 'أجهزة', 'ورشة', 'reports'],
         icon: <BarChart3 size={16} />,
         iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
-        target: { tab: 'reports' },
+        target: { tab: 'reports', reportsSection: 'devices', reportsSubView: 'none' },
         isAllowed: canViewReports
       },
+      {
+        id: 'qj-reports-inshop',
+        label: 'تقارير الأجهزة الموجودة في المحل',
+        category: 'التقارير',
+        keywords: ['تقارير', 'أجهزة', 'موجودة', 'المحل', 'بالداخل', 'in-shop'],
+        icon: <Package size={16} />,
+        iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+        target: { tab: 'reports', reportsSection: 'devices', reportsSubView: 'in-shop' },
+        isAllowed: canViewReports
+      },
+      {
+        id: 'qj-reports-delivered',
+        label: 'تقارير الأجهزة الخارجة والمسلمة',
+        category: 'التقارير',
+        keywords: ['تقارير', 'أجهزة', 'خارجة', 'مسلمة', 'تسليم', 'ملغاة', 'delivered'],
+        icon: <CheckCircle2 size={16} />,
+        iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        target: { tab: 'reports', reportsSection: 'devices', reportsSubView: 'delivered' },
+        isAllowed: canViewReports
+      },
+      {
+        id: 'qj-reports-financial-tab',
+        label: 'تقارير الحسابات والمالية والصناديق (قسم التقارير)',
+        category: 'التقارير',
+        keywords: ['تقارير', 'مالية', 'حسابات', 'صناديق', 'نقدية', 'financial'],
+        icon: <Coins size={16} />,
+        iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+        target: { tab: 'reports', reportsSection: 'financial' },
+        isAllowed: canViewReports && canViewReportsFinancial
+      },
+      {
+        id: 'qj-reports-device-summary',
+        label: 'الملخص الإحصائي للأجهزة (حسب النوع والموديل)',
+        category: 'التقارير',
+        keywords: ['ملخص', 'إحصائي', 'أجهزة', 'نوع', 'موديل', 'تقارير', 'summary'],
+        icon: <Smartphone size={16} />,
+        iconBg: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+        target: { tab: 'reports', reportsSection: 'devices', reportsModal: 'device-summary' },
+        isAllowed: canViewReports
+      },
+      {
+        id: 'qj-reports-financial-box',
+        label: 'صندوق الأداء المالي المحقق والدورة النقدية',
+        category: 'التقارير',
+        keywords: ['أداء', 'مالي', 'محصل', 'متوسط', 'فاتورة', 'دورة', 'نقدية'],
+        icon: <CircleDollarSign size={16} />,
+        iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+        target: { tab: 'reports', reportsSection: 'devices', reportsModal: 'financial' },
+        isAllowed: canViewReports && canViewReportsFinancial
+      },
+      {
+        id: 'qj-reports-comprehensive',
+        label: 'تقارير النظام والمهام الشاملة (الإنجاز والمتأخرة والمهندسين)',
+        category: 'التقارير',
+        keywords: ['تقارير', 'شاملة', 'إنجاز', 'متأخرة', 'مهندسين', 'مهام', 'comprehensive'],
+        icon: <FileText size={16} />,
+        iconBg: 'bg-purple-500/15 text-purple-600 dark:text-purple-400',
+        target: { tab: 'reports', reportsSection: 'devices', reportsModal: 'comprehensive' },
+        isAllowed: canViewReports && canViewReportsComprehensive
+      },
+
+      // البحث السريع
       {
         id: 'qj-search',
         label: 'البحث السريع',
@@ -497,23 +733,307 @@ export default function Dashboard({
         isAllowed: true
       },
       {
-        id: 'qj-settings',
-        label: 'الإعدادات',
-        category: 'الإدارة',
-        keywords: ['إعدادات', 'اعدادات', 'مستخدمين', 'نسخ', 'نظام', 'settings'],
-        icon: <SettingsIcon size={16} />,
-        iconBg: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
-        target: { tab: 'settings' },
-        isAllowed: canViewSettings
+        id: 'qj-search-customer',
+        label: 'البحث السريع — عميل وكشف حساب',
+        category: 'البحث',
+        keywords: ['بحث', 'عميل', 'كشف', 'حساب', 'هاتف', 'customer'],
+        icon: <Users size={16} />,
+        iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+        target: { tab: 'search', searchTab: 'customer' },
+        isAllowed: true
       },
       {
-        id: 'qj-adv-maintenance',
-        label: 'الصيانة المتقدمة لقاعدة البيانات',
+        id: 'qj-search-invoice',
+        label: 'البحث السريع — فاتورة (دخول / خروج / مبيعات / شراء)',
+        category: 'البحث',
+        keywords: ['بحث', 'فاتورة', 'دخول', 'خروج', 'طباعة', 'invoice'],
+        icon: <FileText size={16} />,
+        iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+        target: { tab: 'search', searchTab: 'invoice' },
+        isAllowed: true
+      },
+      {
+        id: 'qj-search-voucher',
+        label: 'البحث السريع — سند مالي (قبض / صرف)',
+        category: 'البحث',
+        keywords: ['بحث', 'سند', 'مالي', 'قبض', 'صرف', 'voucher'],
+        icon: <CircleDollarSign size={16} />,
+        iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        target: { tab: 'search', searchTab: 'voucher' },
+        isAllowed: true
+      },
+      {
+        id: 'qj-search-report',
+        label: 'البحث السريع — تقرير فني / عرض سعر / تكليف',
+        category: 'البحث',
+        keywords: ['بحث', 'تقرير', 'فحص', 'عرض سعر', 'تكليف', 'صيانة', 'report'],
+        icon: <BarChart3 size={16} />,
+        iconBg: 'bg-purple-500/15 text-purple-600 dark:text-purple-400',
+        target: { tab: 'search', searchTab: 'report' },
+        isAllowed: true
+      },
+
+      // الإعدادات والأقسام الفرعية
+      {
+        id: 'qj-settings',
+        label: 'الإعدادات (القائمة الرئيسية)',
+        category: 'الإدارة والإعدادات',
+        keywords: ['إعدادات', 'اعدادات', 'نظام', 'تحكم', 'settings'],
+        icon: <SettingsIcon size={16} />,
+        iconBg: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
+        target: { tab: 'settings', settingsTab: 'main' },
+        isAllowed: true
+      },
+      {
+        id: 'qj-settings-general',
+        label: 'الإعدادات العامة (اللغة، المظهر، الطباعة، الإشعارات)',
+        category: 'الإدارة والإعدادات',
+        keywords: ['إعدادات', 'عامة', 'لغة', 'مظهر', 'ثيم', 'داكن', 'فاتح', 'طباعة', 'ورق', 'general'],
+        icon: <SettingsIcon size={16} />,
+        iconBg: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+        target: { tab: 'settings', settingsTab: 'general', settingsGeneralSubTab: 'general' },
+        isAllowed: true
+      },
+      {
+        id: 'qj-settings-security',
+        label: 'إعدادات الأمان والخصوصية (البصمة والرمز السري)',
+        category: 'الإدارة والإعدادات',
+        keywords: ['أمان', 'امان', 'بصمة', 'رمز سري', 'قفل', 'جلسة', 'خصوصية', 'security', 'pin'],
+        icon: <Shield size={16} />,
+        iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+        target: { tab: 'settings', settingsTab: 'general', settingsGeneralSubTab: 'security' },
+        isAllowed: true
+      },
+      {
+        id: 'qj-settings-users',
+        label: 'إدارة المستخدمين والصلاحيات',
+        category: 'الإدارة والإعدادات',
+        keywords: ['مستخدمين', 'مستخدم', 'صلاحيات', 'حسابات', 'كلمة مرور', 'users'],
+        icon: <UserCheck size={16} />,
+        iconBg: 'bg-purple-500/15 text-purple-600 dark:text-purple-400',
+        target: { tab: 'settings', settingsTab: 'users' },
+        isAllowed: true
+      },
+      {
+        id: 'qj-settings-accounting',
+        label: 'مدخلات العمليات الحسابية (العملات، طرق الدفع، الصناديق)',
+        category: 'الإدارة والإعدادات',
+        keywords: ['مدخلات', 'محاسبية', 'عملات', 'طرق دفع', 'صناديق', 'تصنيفات', 'accounting'],
+        icon: <Calculator size={16} />,
+        iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+        target: { tab: 'settings', settingsTab: 'accounting-inputs', settingsAccountingModal: 'accounting' },
+        isAllowed: canSettingsMainData
+      },
+      {
+        id: 'qj-settings-shop-details',
+        label: 'تفاصيل ومعلومات المحل (الاسم، الشعار، البنوك)',
+        category: 'الإدارة والإعدادات',
+        keywords: ['تفاصيل', 'معلومات', 'المحل', 'الشعار', 'عنوان', 'بنوك', 'ارقام', 'shop'],
+        icon: <Store size={16} />,
+        iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+        target: { tab: 'settings', settingsTab: 'accounting-inputs', settingsAccountingModal: 'details' },
+        isAllowed: canSettingsMainData
+      },
+      {
+        id: 'qj-settings-engineers',
+        label: 'إدارة المهندسين والفنيين',
+        category: 'الإدارة والإعدادات',
+        keywords: ['مهندسين', 'فنيين', 'مهندس', 'فني', 'صيانة', 'engineers'],
+        icon: <UserIcon size={16} />,
+        iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        target: { tab: 'settings', settingsTab: 'categories-engineers', settingsCategoriesModal: 'engineers' },
+        isAllowed: canSettingsDevicesEngineers
+      },
+      {
+        id: 'qj-settings-categories',
+        label: 'تصنيفات وأنواع وموديلات الأجهزة',
+        category: 'الإدارة والإعدادات',
+        keywords: ['تصنيفات', 'أنواع', 'موديلات', 'أجهزة', 'ماركات', 'categories'],
+        icon: <Tag size={16} />,
+        iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        target: { tab: 'settings', settingsTab: 'categories-engineers', settingsCategoriesModal: 'categories' },
+        isAllowed: canSettingsDevicesEngineers
+      },
+      {
+        id: 'qj-settings-adv-mgmt',
+        label: 'الإدارة المتقدمة (قاعدة البيانات، النسخ، المطبوعات)',
         category: 'الإدارة المتقدمة',
-        keywords: ['قاعدة', 'بيانات', 'صيانة', 'متقدمة', 'database'],
+        keywords: ['إدارة', 'متقدمة', 'قاعدة بيانات', 'مزامنة', 'نسخ', 'مطبوعات', 'advanced'],
         icon: <Database size={16} />,
         iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
-        target: { tab: 'advanced-database-maintenance' },
+        target: { tab: 'settings', settingsTab: 'advanced-management' },
+        isAllowed: canSettingsAdvMgmt
+      },
+      {
+        id: 'qj-settings-db-sync',
+        label: 'قاعدة البيانات والمزامنة السحابية',
+        category: 'الإدارة المتقدمة',
+        keywords: ['قاعدة', 'بيانات', 'مزامنة', 'سحابية', 'محلية', 'هجين', 'sqlite', 'sync'],
+        icon: <RefreshCw size={16} />,
+        iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+        target: { tab: 'settings', settingsTab: 'advanced-management', settingsAdvancedModal: 'database-sync' },
+        isAllowed: canSettingsAdvMgmt
+      },
+      {
+        id: 'qj-settings-backup',
+        label: 'نسخ البيانات والنسخ الاحتياطي والأرشفة',
+        category: 'الإدارة المتقدمة',
+        keywords: ['نسخ', 'احتياطي', 'بيانات', 'استعادة', 'تصدير', 'استيراد', 'أرشفة', 'backup'],
+        icon: <HardDrive size={16} />,
+        iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+        target: { tab: 'settings', settingsTab: 'advanced-management', settingsAdvancedModal: 'database-backup', settingsAdvancedDbView: 'list' },
+        isAllowed: canSettingsBackupSync || canSettingsRestorePoints
+      },
+      {
+        id: 'qj-settings-backup-manual',
+        label: 'النسخ الاحتياطي اليدوي والتلقائي',
+        category: 'الإدارة المتقدمة',
+        keywords: ['نسخ', 'احتياطي', 'يدوي', 'تلقائي', 'ملف', 'backup'],
+        icon: <HardDrive size={16} />,
+        iconBg: 'bg-purple-500/15 text-purple-600 dark:text-purple-400',
+        target: { tab: 'settings', settingsTab: 'advanced-management', settingsAdvancedModal: 'database-backup', settingsAdvancedDbView: 'backup_manual' },
+        isAllowed: canSettingsBackupSync
+      },
+      {
+        id: 'qj-settings-export',
+        label: 'تصدير نسخة احتياطية JSON',
+        category: 'الإدارة المتقدمة',
+        keywords: ['تصدير', 'نسخة', 'json', 'بيانات', 'export'],
+        icon: <Download size={16} />,
+        iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        target: { tab: 'settings', settingsTab: 'advanced-management', settingsAdvancedModal: 'database-backup', settingsAdvancedDbView: 'export' },
+        isAllowed: canSettingsBackupSync
+      },
+      {
+        id: 'qj-settings-import',
+        label: 'استيراد واستعادة البيانات من ملف',
+        category: 'الإدارة المتقدمة',
+        keywords: ['استيراد', 'استعادة', 'ملف', 'نسخة', 'import', 'restore'],
+        icon: <Upload size={16} />,
+        iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+        target: { tab: 'settings', settingsTab: 'advanced-management', settingsAdvancedModal: 'database-backup', settingsAdvancedDbView: 'import' },
+        isAllowed: canSettingsBackupSync
+      },
+      {
+        id: 'qj-settings-archive',
+        label: 'أرشفة السجلات القديمة',
+        category: 'الإدارة المتقدمة',
+        keywords: ['أرشفة', 'أرشيف', 'سجلات', 'قديمة', 'archive'],
+        icon: <Archive size={16} />,
+        iconBg: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
+        target: { tab: 'settings', settingsTab: 'advanced-management', settingsAdvancedModal: 'database-backup', settingsAdvancedDbView: 'archive' },
+        isAllowed: canSettingsBackupSync
+      },
+      {
+        id: 'qj-settings-restore-points',
+        label: 'نقاط الاستعادة السحابية للنظام',
+        category: 'الإدارة المتقدمة',
+        keywords: ['نقاط', 'استعادة', 'سحابية', 'حفظ', 'restore points', 'cloud'],
+        icon: <Cloud size={16} />,
+        iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+        target: { tab: 'settings', settingsTab: 'advanced-management', settingsAdvancedModal: 'database-backup', settingsAdvancedDbView: 'restore_points' },
+        isAllowed: canSettingsRestorePoints
+      },
+      {
+        id: 'qj-settings-devices',
+        label: 'إدارة الأجهزة المعتمدة للمستخدمين',
+        category: 'الإدارة المتقدمة',
+        keywords: ['أجهزة', 'معتمدة', 'ربط', 'مستخدمين', 'دخول', 'devices'],
+        icon: <Cpu size={16} />,
+        iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+        target: { tab: 'settings', settingsTab: 'advanced-management', settingsAdvancedModal: 'devices' },
+        isAllowed: canSettingsAdvMgmt
+      },
+      {
+        id: 'qj-settings-print-mgmt',
+        label: 'إدارة المطبوعات وسجل المستندات',
+        category: 'الإدارة المتقدمة',
+        keywords: ['مطبوعات', 'طباعة', 'مستندات', 'تصدير', 'مشاركة', 'سجل', 'print'],
+        icon: <Printer size={16} />,
+        iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        target: { tab: 'settings', settingsTab: 'advanced-management', settingsAdvancedModal: 'print-management' },
+        isAllowed: canSettingsPrintMgmt
+      },
+      {
+        id: 'qj-settings-about',
+        label: 'عن البرنامج (دليل الاستخدام والأسئلة الشائعة)',
+        category: 'الإدارة والإعدادات',
+        keywords: ['عن', 'البرنامج', 'دليل', 'استخدام', 'مساعدة', 'إصدار', 'الخصوصية', 'شائعة', 'about', 'help'],
+        icon: <Info size={16} />,
+        iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+        target: { tab: 'settings', settingsTab: 'about' },
+        isAllowed: true
+      },
+
+      // الصيانة المتقدمة لقاعدة البيانات
+      {
+        id: 'qj-adv-maintenance',
+        label: 'الصيانة المتقدمة لقاعدة البيانات (سندات الخزينة)',
+        category: 'الإدارة المتقدمة',
+        keywords: ['قاعدة', 'بيانات', 'صيانة', 'متقدمة', 'سندات', 'ترقيم', 'database'],
+        icon: <Database size={16} />,
+        iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+        target: { tab: 'advanced-database-maintenance', advMaintenanceSection: 'vouchers' },
+        isAllowed: canViewAdvMaint
+      },
+      {
+        id: 'qj-adv-maint-customers',
+        label: 'الصيانة المتقدمة — سجلات وأرقام العملاء',
+        category: 'الإدارة المتقدمة',
+        keywords: ['صيانة', 'متقدمة', 'عملاء', 'أرقام', 'مكررة', 'ترقيم', 'customers'],
+        icon: <Users size={16} />,
+        iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        target: { tab: 'advanced-database-maintenance', advMaintenanceSection: 'customers' },
+        isAllowed: canViewAdvMaint
+      },
+      {
+        id: 'qj-adv-maint-parts',
+        label: 'الصيانة المتقدمة — مخزون قطع الغيار',
+        category: 'الإدارة المتقدمة',
+        keywords: ['صيانة', 'متقدمة', 'مخزون', 'قطع', 'غيار', 'يتيمة', 'parts'],
+        icon: <Package size={16} />,
+        iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+        target: { tab: 'advanced-database-maintenance', advMaintenanceSection: 'parts' },
+        isAllowed: canViewAdvMaint
+      },
+      {
+        id: 'qj-adv-maint-batches',
+        label: 'الصيانة المتقدمة — دفعات التفكيك والتشليح',
+        category: 'الإدارة المتقدمة',
+        keywords: ['صيانة', 'متقدمة', 'دفعات', 'تفكيك', 'تشليح', 'batches'],
+        icon: <Layers size={16} />,
+        iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+        target: { tab: 'advanced-database-maintenance', advMaintenanceSection: 'batches' },
+        isAllowed: canViewAdvMaint
+      },
+      {
+        id: 'qj-adv-maint-invoices',
+        label: 'الصيانة المتقدمة — فواتير الصيانة والأجهزة',
+        category: 'الإدارة المتقدمة',
+        keywords: ['صيانة', 'متقدمة', 'فواتير', 'صيانة', 'أجهزة', 'invoices'],
+        icon: <FileText size={16} />,
+        iconBg: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+        target: { tab: 'advanced-database-maintenance', advMaintenanceSection: 'invoices' },
+        isAllowed: canViewAdvMaint
+      },
+      {
+        id: 'qj-adv-maint-other',
+        label: 'الصيانة المتقدمة — فواتير أخرى والمبيعات',
+        category: 'الإدارة المتقدمة',
+        keywords: ['صيانة', 'متقدمة', 'فواتير', 'أخرى', 'مبيعات', 'مشتريات', 'other'],
+        icon: <Database size={16} />,
+        iconBg: 'bg-purple-500/15 text-purple-600 dark:text-purple-400',
+        target: { tab: 'advanced-database-maintenance', advMaintenanceSection: 'other' },
+        isAllowed: canViewAdvMaint
+      },
+      {
+        id: 'qj-adv-maint-comprehensive',
+        label: 'الصيانة المتقدمة — المعالجة الشاملة للروابط',
+        category: 'الإدارة المتقدمة',
+        keywords: ['صيانة', 'متقدمة', 'معالجة', 'شاملة', 'روابط', 'قاعدة', 'comprehensive'],
+        icon: <Sparkles size={16} />,
+        iconBg: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+        target: { tab: 'advanced-database-maintenance', advMaintenanceSection: 'comprehensive' },
         isAllowed: canViewAdvMaint
       }
     ].filter(item => item.isAllowed);

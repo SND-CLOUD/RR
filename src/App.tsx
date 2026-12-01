@@ -96,6 +96,30 @@ export default function App() {
   const [otherServicesReturnTab, setOtherServicesReturnTab] = useState<'dashboard' | 'invoices'>('dashboard');
   const [invoicesReturnState, setInvoicesReturnState] = useState<{ showOtherServices: boolean; showManagement: boolean } | null>(null);
   const [inventoryInitialMode, setInventoryInitialMode] = useState<'hub' | 'parts_stock' | 'catalog' | 'devices_stock'>('hub');
+  const [approvalInitialSubTab, setApprovalInitialSubTab] = useState<'approval' | 'parts' | undefined>(undefined);
+  const [deviceMgmtInitialSubview, setDeviceMgmtInitialSubview] = useState<'hub' | 'active_devices' | 'ready_exit' | 'delivered' | undefined>(undefined);
+  const [customersInitialAddModal, setCustomersInitialAddModal] = useState<boolean>(false);
+  const [searchInitialTab, setSearchInitialTab] = useState<'customer' | 'invoice' | 'voucher' | 'report' | undefined>(undefined);
+  const [reportsInitialTarget, setReportsInitialTarget] = useState<{ section?: 'devices' | 'financial'; subView?: 'none' | 'in-shop' | 'delivered'; modal?: 'financial' | 'comprehensive' | 'device-summary' } | null>(null);
+  const [settingsInitialTarget, setSettingsInitialTarget] = useState<{
+    tab?: 'main' | 'general' | 'users' | 'categories-engineers' | 'accounting-inputs' | 'advanced-management' | 'about';
+    generalSubTab?: 'general' | 'security';
+    categoriesModal?: 'categories' | 'engineers' | null;
+    accountingModal?: 'accounting' | 'details' | null;
+    advancedModal?: 'database-sync' | 'database-backup' | 'devices' | 'advanced-maintenance' | 'print-management' | null;
+    advancedDbView?: 'list' | 'stats' | 'backup_manual' | 'export' | 'import' | 'archive' | 'restore_points';
+  } | null>(null);
+  const [advMaintInitialSection, setAdvMaintInitialSection] = useState<'vouchers' | 'customers' | 'invoices' | 'other' | 'comprehensive' | 'parts' | 'batches' | undefined>(undefined);
+
+  const clearDeepLinkInitialProps = () => {
+    setApprovalInitialSubTab(undefined);
+    setDeviceMgmtInitialSubview(undefined);
+    setCustomersInitialAddModal(false);
+    setSearchInitialTab(undefined);
+    setReportsInitialTarget(null);
+    setSettingsInitialTarget(null);
+    setAdvMaintInitialSection(undefined);
+  };
 
   const goToDashboard = () => {
     setActiveTab('dashboard');
@@ -105,6 +129,7 @@ export default function App() {
     setOtherServicesReturnTab('dashboard');
     setInvoicesReturnState(null);
     setInventoryInitialMode('hub');
+    clearDeepLinkInitialProps();
     setDashboardResetTrigger(prev => prev + 1);
     window.dispatchEvent(new CustomEvent('reset-dashboard-counter'));
   };
@@ -132,6 +157,7 @@ export default function App() {
   // State for navigating to Vault with preloaded customer and receipt voucher
   const [vaultInitialProps, setVaultInitialProps] = useState<{
     segment?: 'dashboard' | 'receipt' | 'payment' | 'discounts' | 'transfer' | 'funds' | 'reports';
+    reportSubSegment?: 'revenues' | 'expenses' | 'profits' | 'fund-balances' | 'outstanding-debts';
     customerName?: string;
     customerId?: string;
     liabilityCurrency?: string;
@@ -1768,7 +1794,7 @@ export default function App() {
           />
         );
       case 'approval':
-        return <ApprovalAndParts user={user} onBack={goToDashboard} />;
+        return <ApprovalAndParts user={user} onBack={goToDashboard} initialSubTab={approvalInitialSubTab} onClearInitialProps={() => setApprovalInitialSubTab(undefined)} />;
       case 'inspection':
         return <Inspection user={user} onBack={goToDashboard} initialInvoice={inspectionInitialInvoice} />;
       case 'maintenance':
@@ -1776,7 +1802,7 @@ export default function App() {
       case 'inventory':
         return <Inventory user={user} onBack={goToDashboard} initialMode={inventoryInitialMode} shopConfig={shopConfig} />;
       case 'reports':
-        return <Reports user={user} onBack={goToDashboard} />;
+        return <Reports user={user} onBack={goToDashboard} initialTarget={reportsInitialTarget} onClearInitialProps={() => setReportsInitialTarget(null)} />;
       case 'vault':
         return (
           <Vault 
@@ -1787,6 +1813,7 @@ export default function App() {
               goToDashboard();
             }} 
             initialSegment={vaultInitialProps?.segment}
+            initialReportSubSegment={vaultInitialProps?.reportSubSegment}
             initialCustomerName={vaultInitialProps?.customerName}
             initialCustomerId={vaultInitialProps?.customerId}
             initialLiabilityCurrency={vaultInitialProps?.liabilityCurrency}
@@ -1802,7 +1829,7 @@ export default function App() {
           />
         );
       case 'customers':
-        return <Customers user={user} shopConfig={shopConfig} onBack={goToDashboard} />;
+        return <Customers user={user} shopConfig={shopConfig} onBack={goToDashboard} initialShowAddModal={customersInitialAddModal} onClearInitialProps={() => setCustomersInitialAddModal(false)} />;
       case 'settings':
         return (
           <Settings 
@@ -1811,6 +1838,8 @@ export default function App() {
             onShopConfigUpdate={setShopConfig} 
             onSignOut={() => setShowSignOutModal(true)} 
             onNavigateToAdvancedMaintenance={() => setActiveTab('advanced-database-maintenance')}
+            initialTarget={settingsInitialTarget}
+            onClearInitialProps={() => setSettingsInitialTarget(null)}
           />
         );
       case 'advanced-database-maintenance':
@@ -1826,11 +1855,11 @@ export default function App() {
             />
           );
         }
-        return <AdvancedDatabaseMaintenance onBack={() => setActiveTab('settings')} />;
+        return <AdvancedDatabaseMaintenance onBack={() => setActiveTab('settings')} initialSection={advMaintInitialSection} onClearInitialProps={() => setAdvMaintInitialSection(undefined)} />;
       case 'search':
-        return <SearchInvoice onBack={goToDashboard} user={user} />;
+        return <SearchInvoice onBack={goToDashboard} user={user} initialTab={searchInitialTab} onClearInitialProps={() => setSearchInitialTab(undefined)} />;
       case 'device-management':
-        return <DeviceManagement user={user} onBack={goToDashboard} shopConfig={shopConfig} />;
+        return <DeviceManagement user={user} onBack={goToDashboard} shopConfig={shopConfig} initialSubview={deviceMgmtInitialSubview} onClearInitialProps={() => setDeviceMgmtInitialSubview(undefined)} />;
       case 'invoices':
         return (
           <InvoicesHub
@@ -2148,6 +2177,7 @@ export default function App() {
                     setInvoicesReturnState(null);
                     setOtherServicesReturnTab('dashboard');
                     setInventoryInitialMode('hub');
+                    clearDeepLinkInitialProps();
                     if (tab === 'entry-exit' && subView) {
                       setEntryExitView(subView);
                     }
@@ -2160,6 +2190,7 @@ export default function App() {
                     }
                     setVaultInitialProps(null);
                     setInspectionInitialInvoice(null);
+                    clearDeepLinkInitialProps();
                     setInventoryInitialMode(target.tab === 'inventory' && target.inventoryMode ? target.inventoryMode : 'hub');
                     setDeviceIntakeInitialSubView(target.tab === 'device-intake' && target.subView === 'entry' ? 'entry' : 'hub');
 
@@ -2167,14 +2198,61 @@ export default function App() {
                       localStorage.setItem('otherServicesTab', target.otherServicesTab || 'purchase');
                       setInvoicesReturnState({ showOtherServices: true, showManagement: false });
                       setOtherServicesReturnTab('invoices');
+                    } else if (target.tab === 'invoices' && target.invoicesInitialState) {
+                      setInvoicesReturnState({
+                        showOtherServices: Boolean(target.invoicesInitialState.showOtherServices),
+                        showManagement: Boolean(target.invoicesInitialState.showManagement)
+                      });
+                      setOtherServicesReturnTab('dashboard');
                     } else {
                       setInvoicesReturnState(null);
                       setOtherServicesReturnTab('dashboard');
                     }
+                    if (target.tab === 'approval' && target.approvalSubTab) {
+                      setApprovalInitialSubTab(target.approvalSubTab);
+                    }
+                    if (target.tab === 'device-management' && target.deviceMgmtSubview) {
+                      setDeviceMgmtInitialSubview(target.deviceMgmtSubview);
+                    }
+                    if (target.tab === 'customers' && target.customersShowAddModal) {
+                      setCustomersInitialAddModal(true);
+                    }
+                    if (target.tab === 'search' && target.searchTab) {
+                      setSearchInitialTab(target.searchTab);
+                    }
+                    if (target.tab === 'reports' && (target.reportsSection || target.reportsSubView || target.reportsModal)) {
+                      setReportsInitialTarget({
+                        section: target.reportsSection,
+                        subView: target.reportsSubView,
+                        modal: target.reportsModal
+                      });
+                    }
+                    if (target.tab === 'settings' && (
+                      target.settingsTab ||
+                      target.settingsGeneralSubTab ||
+                      target.settingsCategoriesModal ||
+                      target.settingsAccountingModal ||
+                      target.settingsAdvancedModal ||
+                      target.settingsAdvancedDbView
+                    )) {
+                      setSettingsInitialTarget({
+                        tab: target.settingsTab,
+                        generalSubTab: target.settingsGeneralSubTab,
+                        categoriesModal: target.settingsCategoriesModal,
+                        accountingModal: target.settingsAccountingModal,
+                        advancedModal: target.settingsAdvancedModal,
+                        advancedDbView: target.settingsAdvancedDbView
+                      });
+                    }
+                    if (target.tab === 'advanced-database-maintenance' && target.advMaintenanceSection) {
+                      setAdvMaintInitialSection(target.advMaintenanceSection);
+                    }
                     if (target.tab === 'vault') {
                       setVaultInitialProps({
                         segment: target.vaultSegment || 'dashboard',
-                        showAddModal: Boolean(target.vaultShowAddModal)
+                        reportSubSegment: target.vaultReportSubSegment,
+                        showAddModal: Boolean(target.vaultShowAddModal),
+                        triggerKey: Date.now()
                       });
                     }
                     if (target.tab === 'device-movement') {

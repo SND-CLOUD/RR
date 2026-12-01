@@ -86,6 +86,7 @@ function getItemSubStatus(item: any): string {
   if (item.status === 'intact') return 'intact';
   if (item.status === 'unrepairable') return 'unrepairable';
   if (item.status === 'refused') return 'refused';
+  if (item.status === '70' || item.status === 'cancelled') return 'cancelled';
   
   // For unified status codes
   if (item.status === '50' || item.status === '60' || item.status === 'delivered') {
@@ -103,7 +104,13 @@ function getItemSubStatus(item: any): string {
   return item.status || 'new';
 }
 
-export default function Reports({ user, onBack }: { user: User; onBack?: () => void }) {
+export interface ReportsInitialTarget {
+  section?: 'devices' | 'financial';
+  subView?: 'none' | 'in-shop' | 'delivered';
+  modal?: 'financial' | 'comprehensive' | 'device-summary';
+}
+
+export default function Reports({ user, onBack, initialTarget, onClearInitialProps }: { user: User; onBack?: () => void; initialTarget?: ReportsInitialTarget | null; onClearInitialProps?: () => void }) {
   const { t } = useTranslation();
   const { hasPermission, canPrint } = usePermissions(user, 'reports');
   const canViewFinancial = user?.role === 'admin' 
@@ -216,6 +223,27 @@ export default function Reports({ user, onBack }: { user: User; onBack?: () => v
 
   useBackHandler(mainReportSection === 'financial' && activeSubView === 'none', () => setMainReportSection('devices'));
   useBackHandler(activeSubView !== 'none', () => setActiveSubView('none'));
+
+  useEffect(() => {
+    if (!initialTarget) return;
+    if (initialTarget.section === 'financial' && canViewFinancial) {
+      setMainReportSection('financial');
+      setActiveSubView('none');
+    } else {
+      setMainReportSection('devices');
+      if (initialTarget.subView) {
+        setActiveSubView(initialTarget.subView);
+        if (initialTarget.subView === 'in-shop') setInShopFilter('all');
+        if (initialTarget.subView === 'delivered') setDeliveredFilter('all');
+      } else {
+        setActiveSubView('none');
+      }
+    }
+    setShowFinancialModal(initialTarget.modal === 'financial' && canViewFinancial);
+    setShowComprehensiveModal(initialTarget.modal === 'comprehensive' && canViewComprehensive);
+    setShowDeviceSummaryModal(initialTarget.modal === 'device-summary');
+    onClearInitialProps?.();
+  }, [initialTarget, canViewFinancial, canViewComprehensive]);
 
   // Raw and filtered items cache for the table
   const [rawItems, setRawItems] = useState<any[]>([]);
@@ -370,7 +398,9 @@ export default function Reports({ user, onBack }: { user: User; onBack?: () => v
         };
 
         // Outgoing items filtered strictly by their Exit/Delivery Date
-        const allDeliveredItems = allItems.filter((i: any) => i.status === '60' || i.status === 'delivered');
+        const isDeliveredOrCancelled = (i: any) =>
+          i.status === '60' || i.status === 'delivered' || i.status === '70' || i.status === 'cancelled';
+        const allDeliveredItems = allItems.filter(isDeliveredOrCancelled);
         const deliveredByExitItems = allDeliveredItems.filter((item: any) => {
           if (timeRange === 'all') return true;
 
@@ -436,7 +466,7 @@ export default function Reports({ user, onBack }: { user: User; onBack?: () => v
 
         // Separate In-Shop and Delivered within selected period
         const inShopItems = periodItems.filter(i => isInShopMaintenanceDevice(i));
-        const deliveredItems = periodItems.filter(i => i.status === '60' || i.status === 'delivered');
+        const deliveredItems = periodItems.filter(i => i.status === '60' || i.status === 'delivered' || i.status === '70' || i.status === 'cancelled');
 
         // Detailed In-Shop Classifications
         const inShopNew = inShopItems.filter(i => i.status === '10' || i.status === 'new');
@@ -460,9 +490,9 @@ export default function Reports({ user, onBack }: { user: User; onBack?: () => v
         const deliveredByExitRefused = deliveredByExitItems.filter(i => getItemSubStatus(i) === 'refused');
         const deliveredByExitCancelled = deliveredByExitItems.filter(i => getItemSubStatus(i) === 'cancelled');
 
-        // Financial analytics
-        const revenueCollected = sumCost(deliveredItems);
-        const revenueCollectedByExitDate = sumCost(deliveredByExitItems);
+        // Financial analytics (exclude cancelled '70' items from collected revenue)
+        const revenueCollected = sumCost(deliveredItems.filter(i => i.status === '60' || i.status === 'delivered'));
+        const revenueCollectedByExitDate = sumCost(deliveredByExitItems.filter(i => i.status === '60' || i.status === 'delivered'));
         const revenueAwaiting = sumCost(inShopItems);
         const avgTicket = periodItems.length > 0 ? (sumCost(periodItems) / sumQuantity(periodItems)) : 0;
 
@@ -557,7 +587,7 @@ export default function Reports({ user, onBack }: { user: User; onBack?: () => v
     const inShopItems = filteredPeriodItems.filter(i => isInShopMaintenanceDevice(i));
     const deliveredItems = deliveryMode === 'exit_date' 
       ? filteredDeliveredByExitItems 
-      : filteredPeriodItems.filter(i => i.status === '60' || i.status === 'delivered');
+      : filteredPeriodItems.filter(i => i.status === '60' || i.status === 'delivered' || i.status === '70' || i.status === 'cancelled');
 
     if (activeSubView === 'in-shop') {
       if (inShopFilter === 'all') return inShopItems;
@@ -659,7 +689,8 @@ export default function Reports({ user, onBack }: { user: User; onBack?: () => v
     if (it.status === '35' || it.status === 'awaiting_parts') return 'انتظار قطع الغيار';
     if (it.status === '20' || it.status === 'inspection') return 'قيد الفحص';
     if (it.status === '10' || it.status === 'new') return 'جديد';
-    if (it.status === '70' || it.status === 'refused') return 'مرفوض';
+    if (it.status === '70' || it.status === 'cancelled') return getItemSubStatus(it) === 'refused' ? 'مرفوض' : 'ملغى كلياً';
+    if (it.status === 'refused') return 'مرفوض';
     if (it.status === '55' || it.status === '45' || it.status === 'unrepairable') return 'لا يصلح';
     if (it.status === 'intact') return 'سليم';
     return it.status || '---';
@@ -685,7 +716,8 @@ export default function Reports({ user, onBack }: { user: User; onBack?: () => v
         deliveredFilter === 'ready' ? 'تسليم وهو جاهز' :
         deliveredFilter === 'unrepairable' ? 'غير قابل للصيانة' :
         deliveredFilter === 'intact' ? 'تسليم سليم' :
-        deliveredFilter === 'refused' ? 'مرفوض' : 'أخرى';
+        deliveredFilter === 'refused' ? 'مرفوض' :
+        deliveredFilter === 'cancelled' ? 'تم التسليم تم إلغاء العملية' : 'أخرى';
     }
 
     if (viewMode === 'invoices') {
@@ -853,12 +885,12 @@ export default function Reports({ user, onBack }: { user: User; onBack?: () => v
 
   const getStatusArabicLabel = (status: string, sub?: string) => {
     const itemSub = sub || '';
-    if (status === '60' || status === 'delivered') {
+    if (status === '60' || status === 'delivered' || status === '70' || status === 'cancelled') {
       if (itemSub === 'ready') return 'تم التسليم (جاهز)';
       if (itemSub === 'unrepairable') return 'تم التسليم (لا يصلح)';
       if (itemSub === 'intact') return 'تم التسليم (سليم)';
       if (itemSub === 'refused') return 'تم التسليم (لم يوافق العميل)';
-      if (itemSub === 'cancelled') return 'تم التسليم (ملغى)';
+      if (itemSub === 'cancelled' || status === '70' || status === 'cancelled') return 'تم التسليم (ملغى)';
       return 'تم التسليم';
     }
     if (status === '10' || status === 'new') return 'أجهزة جديدة';
@@ -1269,7 +1301,7 @@ export default function Reports({ user, onBack }: { user: User; onBack?: () => v
             </table>
           </div>
         ) : (
-          <div className="overflow-x-auto w-full max-w-full touch-pan-x my-2">
+          <div className="overflow-x-auto w-full max-w-full touch-auto my-2">
             <h3 className="text-sm font-black mb-4">قائمة السجلات ({tableItemsTotalQuantity})</h3>
             <table className="w-full min-w-[650px] text-xs border-collapse">
               <thead>
@@ -2118,7 +2150,7 @@ export default function Reports({ user, onBack }: { user: User; onBack?: () => v
                     <div className="flex items-center justify-end text-[10px] text-gray-400 gap-1 font-bold sm:hidden">
                       <span>← إسحب الجدول لليمين أو اليسار لعرض باقي التفاصيل →</span>
                     </div>
-                    <div className="overflow-x-auto w-full touch-pan-x rounded-xl pb-2 scrollbar-thin scrollbar-thumb-white/10 hover:scrollbar-thumb-white/20">
+                    <div className="overflow-x-auto w-full touch-auto rounded-xl pb-2 scrollbar-thin scrollbar-thumb-white/10 hover:scrollbar-thumb-white/20">
                       {viewMode === 'invoices' ? (
                         <table className="w-full min-w-[750px] text-right text-xs">
                           <thead>
@@ -2474,18 +2506,25 @@ export default function Reports({ user, onBack }: { user: User; onBack?: () => v
                 </button>
 
                 {/* 5. Delivered Process Cancelled */}
-                <div className="p-4 rounded-[2rem] border border-white/5 bg-[#141414]/50 text-right flex flex-col justify-between h-32 relative opacity-60">
-                  <div className="p-2.5 bg-white/5 text-gray-500 rounded-xl self-start">
+                <button
+                  type="button"
+                  onClick={() => setDeliveredFilter(deliveredFilter === 'cancelled' ? 'all' : 'cancelled')}
+                  className={`p-4 rounded-[2rem] border transition-all text-right flex flex-col justify-between h-32 cursor-pointer ${
+                    deliveredFilter === 'cancelled'
+                      ? 'border-rose-500 bg-rose-500/10'
+                      : 'border-white/5 bg-[#141414] hover:border-white/15'
+                  }`}
+                >
+                  <div className="p-2.5 bg-rose-500/10 text-rose-500 rounded-xl self-start">
                     <MinusCircle size={18} />
                   </div>
                   <div>
-                    <h4 className="text-gray-500 text-xs font-black">تم التسليم تم إلغاء العملية</h4>
-                    <p className="text-2xl font-black font-mono text-gray-500 mt-0.5">
+                    <h4 className="text-gray-400 text-xs font-black">تم التسليم تم إلغاء العملية</h4>
+                    <p className="text-2xl font-black font-mono text-white mt-0.5">
                       {deliveryMode === 'exit_date' ? stats.deliveredByExitCancelledCount : stats.deliveredCancelledCount}
                     </p>
                   </div>
-                  <span className="absolute top-3 left-3 text-[8px] font-bold text-gray-600 bg-white/5 px-1.5 py-0.5 rounded-sm">مدرج قريباً</span>
-                </div>
+                </button>
               </div>
 
               {/* Dynamic device or invoice list matching filtered button selection */}
@@ -2522,7 +2561,7 @@ export default function Reports({ user, onBack }: { user: User; onBack?: () => v
                     <div className="flex items-center justify-end text-[10px] text-gray-400 gap-1 font-bold sm:hidden">
                       <span>← إسحب الجدول لليمين أو اليسار لعرض باقي التفاصيل →</span>
                     </div>
-                    <div className="overflow-x-auto w-full touch-pan-x rounded-xl pb-2 scrollbar-thin scrollbar-thumb-white/10 hover:scrollbar-thumb-white/20">
+                    <div className="overflow-x-auto w-full touch-auto rounded-xl pb-2 scrollbar-thin scrollbar-thumb-white/10 hover:scrollbar-thumb-white/20">
                       {viewMode === 'invoices' ? (
                         <table className="w-full min-w-[750px] text-right text-xs">
                           <thead>

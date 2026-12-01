@@ -284,6 +284,7 @@ export default function Vault({
   shopConfig, 
   onBack,
   initialSegment,
+  initialReportSubSegment,
   initialCustomerName,
   initialCustomerId,
   initialLiabilityCurrency,
@@ -301,6 +302,7 @@ export default function Vault({
   shopConfig: ShopConfig | null; 
   onBack: () => void;
   initialSegment?: 'dashboard' | 'receipt' | 'payment' | 'discounts' | 'transfer' | 'funds' | 'reports';
+  initialReportSubSegment?: 'revenues' | 'expenses' | 'profits' | 'fund-balances' | 'outstanding-debts';
   initialCustomerName?: string;
   initialCustomerId?: string;
   initialLiabilityCurrency?: string;
@@ -353,7 +355,7 @@ export default function Vault({
       }
     }
   }, [activeSegment, canUseAdvanced, isAdvancedMode]);
-  const [reportSubSegment, setReportSubSegment] = useState<'revenues' | 'expenses' | 'profits' | 'fund-balances' | 'outstanding-debts'>('revenues');
+  const [reportSubSegment, setReportSubSegment] = useState<'revenues' | 'expenses' | 'profits' | 'fund-balances' | 'outstanding-debts'>(initialReportSubSegment || 'revenues');
   const [showAddModal, setShowAddModal] = useState(initialShowAddModal || false);
   const [showPrintPreview, setShowPrintPreview] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
@@ -1536,6 +1538,9 @@ export default function Vault({
         }
         setActiveSegment(initialSegment);
       }
+      if (initialReportSubSegment && canUseAdvanced) {
+        setReportSubSegment(initialReportSubSegment);
+      }
       if (initialShowAddModal) {
         setShowAddModal(true);
       }
@@ -1547,6 +1552,7 @@ export default function Vault({
     initialCustomerId,
     initialLiabilityCurrency,
     initialSegment,
+    initialReportSubSegment,
     initialShowAddModal,
     initialInvoiceNumber,
     initialInvoiceId,

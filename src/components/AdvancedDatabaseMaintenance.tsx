@@ -64,16 +64,27 @@ interface CustomerAuditReport {
   unnumberedSamples: { id: string; name: string; phone: string; createdAt: string }[];
 }
 
+export type AdvMaintSection = 'vouchers' | 'customers' | 'invoices' | 'other' | 'comprehensive' | 'parts' | 'batches';
+
 interface Props {
   onBack?: () => void;
   onClose?: () => void;
+  initialSection?: AdvMaintSection;
+  onClearInitialProps?: () => void;
 }
 
-export default function AdvancedDatabaseMaintenance({ onBack, onClose }: Props) {
+export default function AdvancedDatabaseMaintenance({ onBack, onClose, initialSection, onClearInitialProps }: Props) {
   const handleExit = onBack || onClose || (() => {});
 
   // Section Selector: 'vouchers' | 'customers' | 'invoices' | 'other' | 'comprehensive' | 'parts' | 'batches'
-  const [activeSection, setActiveSection] = useState<'vouchers' | 'customers' | 'invoices' | 'other' | 'comprehensive' | 'parts' | 'batches'>('vouchers');
+  const [activeSection, setActiveSection] = useState<AdvMaintSection>(initialSection || 'vouchers');
+
+  React.useEffect(() => {
+    if (initialSection) {
+      setActiveSection(initialSection);
+      onClearInitialProps?.();
+    }
+  }, [initialSection]);
 
   // --- Zero Background Activity: No auto-running useEffect ---
 

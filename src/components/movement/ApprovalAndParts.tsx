@@ -94,7 +94,7 @@ function getItemStatus(it: any) {
   return 'صيانة';
 }
 
-export default function ApprovalAndParts({ user, onBack, initialInvoice }: { user: User, onBack: () => void, initialInvoice?: Invoice | null }) {
+export default function ApprovalAndParts({ user, onBack, initialInvoice, initialSubTab, onClearInitialProps }: { user: User, onBack: () => void, initialInvoice?: Invoice | null, initialSubTab?: 'approval' | 'parts', onClearInitialProps?: () => void }) {
   const { t } = useTranslation();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [items, setItems] = useState<InvoiceItem[]>([]);
@@ -103,7 +103,14 @@ export default function ApprovalAndParts({ user, onBack, initialInvoice }: { use
   const [search, setSearch] = useState('');
   
   // Outer double tabs state: 'approval' (انتظار الموافقة من العميل) vs 'parts' (انتظار قطع الغيار)
-  const [subTab, setSubTab] = useState<'approval' | 'parts'>('approval');
+  const [subTab, setSubTab] = useState<'approval' | 'parts'>(initialSubTab || 'approval');
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setSubTab(initialSubTab);
+      onClearInitialProps?.();
+    }
+  }, [initialSubTab]);
 
   // Selection for detailed form (صفحة إجراء انتظار الموافقة والقطع)
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
