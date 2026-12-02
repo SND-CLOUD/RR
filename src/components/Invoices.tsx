@@ -327,14 +327,17 @@ export default function Invoices({
     );
   }, [subview, detailedDeviceType, deviceModels, items, registeredModelNames]);
 
-  // Maintenance statuses (10 - 60)
+  // Maintenance statuses (10 - 70)
   const MAINTENANCE_STATUSES = [
     { value: '10', label: '10 - دخول جديد (استلام)' },
     { value: '20', label: '20 - فحص (تشخيص العطل)' },
+    { value: '22', label: '22 - فحص مرحلي 2 (التعميد والتسعير)' },
     { value: '30', label: '30 - انتظار الموافقة والقطع' },
+    { value: '35', label: '35 - انتظار قطع الغيار' },
     { value: '40', label: '40 - صيانة (قيد الإصلاح)' },
     { value: '50', label: '50 - جاهز للتسليم (مكتمل)' },
-    { value: '60', label: '60 - تم التسليم (خروج نهائي)' }
+    { value: '60', label: '60 - تم التسليم (خروج نهائي)' },
+    { value: '70', label: '70 - ملغاة (انسحاب)' }
   ];
 
   // Other services statuses
@@ -399,9 +402,11 @@ export default function Invoices({
     if (st === 'new') return '10 - دخول جديد';
     if (st === 'testing') return '20 - فحص';
     if (st === 'awaiting_approval') return '30 - انتظار موافقة';
+    if (st === 'awaiting_parts') return '35 - انتظار قطع الغيار';
     if (st === 'repairing') return '40 - صيانة';
     if (st === 'ready') return '50 - جاهز للتسليم';
     if (st === 'delivered') return '60 - تم التسليم';
+    if (st === 'cancelled') return '70 - ملغاة';
     return st || '10 - دخول جديد';
   };
 
@@ -415,14 +420,20 @@ export default function Invoices({
         return 'text-amber-300 border-amber-500/40 bg-amber-950/50';
       case 'sale_software':
         return 'text-purple-300 border-purple-500/40 bg-purple-950/50';
+      case '70':
+        return 'text-rose-300 border-rose-500/30 bg-rose-950/30';
       case '60':
         return 'text-emerald-300 border-emerald-500/30 bg-emerald-950/30';
       case '50':
         return 'text-cyan-300 border-cyan-500/30 bg-cyan-950/30';
       case '40':
         return 'text-yellow-300 border-yellow-500/30 bg-yellow-950/30';
+      case '35':
+        return 'text-amber-200 border-amber-400/30 bg-amber-950/30';
       case '30':
         return 'text-orange-300 border-orange-500/30 bg-orange-950/30';
+      case '22':
+        return 'text-amber-300 border-amber-500/30 bg-amber-950/30';
       case '20':
         return 'text-blue-300 border-blue-500/30 bg-blue-950/30';
       case '10':
@@ -453,19 +464,24 @@ export default function Invoices({
       const s = String(it.status || '10');
       if (s === 'new') return 10;
       if (s === 'testing') return 20;
-      if (s === 'awaiting_approval' || s === 'awaiting_parts') return 30;
+      if (s === 'awaiting_approval') return 30;
+      if (s === 'awaiting_parts') return 35;
       if (s === 'repairing') return 40;
       if (['ready', 'intact', 'unrepairable', 'refused'].includes(s)) return 50;
       if (s === 'delivered') return 60;
+      if (s === 'cancelled') return 70;
       const parsed = parseInt(s, 10);
       return isNaN(parsed) ? 10 : parsed;
     });
 
     const minStatus = Math.min(...numStatuses);
+    if (minStatus >= 70) return '70';
     if (minStatus >= 60) return '60';
     if (minStatus >= 50) return '50';
     if (minStatus >= 40) return '40';
+    if (minStatus >= 35) return '35';
     if (minStatus >= 30) return '30';
+    if (minStatus >= 22) return '22';
     if (minStatus >= 20) return '20';
     return '10';
   };
@@ -528,12 +544,14 @@ export default function Invoices({
 
     if (rawStatus === 'new') return '10';
     if (rawStatus === 'testing') return '20';
-    if (rawStatus === 'awaiting_approval' || rawStatus === 'awaiting_parts') return '30';
+    if (rawStatus === 'awaiting_approval') return '30';
+    if (rawStatus === 'awaiting_parts') return '35';
     if (rawStatus === 'repairing') return '40';
     if (['ready', 'intact', 'unrepairable', 'refused'].includes(rawStatus)) return '50';
     if (rawStatus === 'delivered') return '60';
+    if (rawStatus === 'cancelled') return '70';
 
-    if (['10', '20', '30', '40', '50', '60'].includes(rawStatus)) {
+    if (['10', '20', '22', '30', '35', '40', '50', '60', '70'].includes(rawStatus)) {
       return rawStatus;
     }
 
@@ -844,6 +862,21 @@ export default function Invoices({
     }
   };
 
+  const normalizeStatusForSelect = (raw?: string): string => {
+    const s = String(raw || '').trim();
+    if (!s) return '10';
+    if (['purchase_parts', 'sale_parts', 'sale_maintenance', 'sale_software'].includes(s)) return s;
+    if (s === 'new') return '10';
+    if (s === 'testing' || s === '25' || s === 'inspected') return '20';
+    if (s === 'awaiting_approval') return '30';
+    if (s === 'awaiting_parts') return '35';
+    if (s === 'repairing') return '40';
+    if (['ready', 'intact', 'unrepairable', 'refused'].includes(s)) return '50';
+    if (s === 'delivered') return '60';
+    if (s === 'cancelled') return '70';
+    return s;
+  };
+
   // Detailed select item change
   const handleDetailedSelectChange = (val: string) => {
     setDetailedSelectType(val);
@@ -856,7 +889,7 @@ export default function Invoices({
       setDetailedEngineerReport('');
       setDetailedQuantity(1);
       setDetailedPrice(0);
-      setDetailedStatus(fallbackStatus);
+      setDetailedStatus(normalizeStatusForSelect(fallbackStatus));
       return;
     }
 
@@ -869,7 +902,7 @@ export default function Invoices({
       setDetailedEngineerReport((found as any).engineerReport || (found as any).technicalNotes || '');
       setDetailedQuantity(Number(found.quantity) || 1);
       setDetailedPrice(Number(found.unitCost) || Number(found.cost) || 0);
-      setDetailedStatus(found.status || fallbackStatus);
+      setDetailedStatus(normalizeStatusForSelect(found.status || fallbackStatus));
     }
   };
 
@@ -1393,7 +1426,7 @@ export default function Invoices({
                                   const resolvedSt = resolveInvoiceStatus(inv);
                                   if (invItems.length > 0) {
                                     handleDetailedSelectChange(invItems[0].id!);
-                                    setDetailedStatus(invItems[0].status || resolvedSt || '10');
+                                    setDetailedStatus(normalizeStatusForSelect(invItems[0].status || resolvedSt || '10'));
                                   } else {
                                     if (canAddInvoices) {
                                       handleDetailedSelectChange('NEW_DEVICE');

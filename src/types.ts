@@ -160,6 +160,8 @@ export interface DeviceType {
 
 export interface AppPermissions {
   inventory: { view: boolean; add: boolean; edit: boolean; delete: boolean; print: boolean; advancedView?: boolean };
+  inspection_phased?: { view: boolean };
+  inspection_comprehensive?: { view: boolean };
   vault: { view: boolean; add: boolean; edit: boolean; delete: boolean; print: boolean; advancedView?: boolean };
   vouchers?: { view: boolean; add: boolean; edit: boolean; delete: boolean; print: boolean; advancedView?: boolean };
   customers: { view: boolean; add: boolean; edit: boolean; delete: boolean; print: boolean; advancedView?: boolean };

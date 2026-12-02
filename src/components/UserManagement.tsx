@@ -3,7 +3,7 @@ import { parseDate } from '../lib/dateUtils';
 import { collection, query, onSnapshot, doc, updateDoc, deleteDoc, addDoc, setDoc, where, getDocs, serverTimestamp } from '../firebase';
 import { db } from '../firebase';
 import { User, AppPermissions } from '../types';
-import { Smartphone, Wifi, WifiOff, CheckCircle2, PauseCircle, XCircle, ShieldCheck, UserPlus, Trash2, Edit2, ShieldAlert, Loader2, Save, X, ArrowLeft, Check, Lock, Package, Wallet, Users, FileText, BarChart, BarChart3, Coins, Settings, UserCircle, Cpu, UserCheck, UserX, Eye, EyeOff, Power, Database, RefreshCw, Wrench, Printer, Cloud } from 'lucide-react';
+import { Smartphone, Wifi, WifiOff, CheckCircle2, PauseCircle, XCircle, ShieldCheck, UserPlus, Trash2, Edit2, ShieldAlert, Loader2, Save, X, ArrowLeft, Check, Lock, Package, Wallet, Users, FileText, BarChart, BarChart3, Coins, Settings, UserCircle, Cpu, UserCheck, UserX, Eye, EyeOff, Power, Database, RefreshCw, Wrench, Printer, Cloud, ClipboardCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 
@@ -29,6 +29,8 @@ export default function UserManagement({ currentUser }: { currentUser: User }) {
 
   const DEFAULT_PERMISSIONS: AppPermissions = {
     inventory: { view: true, add: true, edit: true, delete: false, print: true, advancedView: false },
+    inspection_phased: { view: false },
+    inspection_comprehensive: { view: false },
     vault: { view: true, add: true, edit: true, delete: false, print: true, advancedView: false },
     customers: { view: true, add: true, edit: true, delete: false, print: true, advancedView: false },
     invoices: { view: true, add: true, edit: true, delete: false, print: true, advancedView: false },
@@ -112,6 +114,8 @@ export default function UserManagement({ currentUser }: { currentUser: User }) {
     const currentPerms = isEditing ? (editingUser?.permissions || DEFAULT_PERMISSIONS) : (formData.permissions || DEFAULT_PERMISSIONS);
     const sections: (keyof AppPermissions)[] = [
       'inventory', 
+      'inspection_phased',
+      'inspection_comprehensive',
       'vault', 
       'customers', 
       'invoices', 
@@ -172,6 +176,8 @@ export default function UserManagement({ currentUser }: { currentUser: User }) {
 
   const SECTION_MAP: Record<string, { label: string; icon: any }> = {
     inventory: { label: 'المخزون', icon: Package },
+    inspection_phased: { label: 'فحص مرحلي (مرحلة أولى بدون سعر)', icon: ClipboardCheck },
+    inspection_comprehensive: { label: 'الفحص الشامل والتسعير (مرحلة واحدة + ثانية)', icon: ShieldCheck },
     vault: { label: 'الخزينة', icon: Wallet },
     customers: { label: 'العملاء', icon: Users },
     invoices: { label: 'الفواتير', icon: FileText },
@@ -205,6 +211,8 @@ export default function UserManagement({ currentUser }: { currentUser: User }) {
     const currentPerms = targetUser ? (targetUser.permissions || DEFAULT_PERMISSIONS) : (isEditing ? (editingUser?.permissions || DEFAULT_PERMISSIONS) : (formData.permissions || DEFAULT_PERMISSIONS));
     const sections: (keyof AppPermissions)[] = [
       'inventory', 
+      'inspection_phased',
+      'inspection_comprehensive',
       'vault', 
       'customers', 
       'invoices', 
@@ -479,21 +487,22 @@ export default function UserManagement({ currentUser }: { currentUser: User }) {
     data_entry: 'مدخل بيانات'
   };
 
+  const isAdminUser = currentUser.role === 'admin' || !!currentUser.isPrimary || currentUser.username === 'admin';
+
   // Check if current user has permissions to modify users
-  const canManageUsers = currentUser.role === 'admin' || currentUser.role === 'manager' || (currentUser.permissions?.settings_users?.edit);
+  const canManageUsers = isAdminUser || !!currentUser.permissions?.settings_users?.edit;
 
   // Check if current user has permissions to view other users
-  const canViewAllUsers = currentUser.role === 'admin' || currentUser.role === 'manager' || (currentUser.permissions?.settings_users?.view);
+  const canViewAllUsers = isAdminUser || !!currentUser.permissions?.settings_users?.view;
 
   // Check if user has any permissions in settings_users
-  const hasUsersPermission = currentUser.role === 'admin' || 
-                            currentUser.role === 'manager' || 
-                            !!currentUser.permissions?.settings_users?.view || 
+  const hasUsersPermission = isAdminUser ||
+                            !!currentUser.permissions?.settings_users?.view ||
                             !!currentUser.permissions?.settings_users?.edit ||
                             !!currentUser.permissions?.settings_users?.add;
 
   // Check if current user has permissions to add users
-  const canAddUsers = currentUser.role === 'admin' || currentUser.role === 'manager' || (currentUser.permissions?.settings_users?.add);
+  const canAddUsers = isAdminUser || !!currentUser.permissions?.settings_users?.add;
 
   const openAddModal = () => {
     setFormData({ 

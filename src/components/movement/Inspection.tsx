@@ -5,7 +5,6 @@ import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc, writeBatch, serverTimestamp, getDoc } from '../../firebase';
 import { db } from '../../firebase';
 import { Invoice, InvoiceItem, User, Customer, isShopMaintenanceItem, isPurchaseInvoice, isSaleInvoice } from '../../types';
-import { usePermissions } from '../../hooks/usePermissions';
 import { useTranslation } from 'react-i18next';
 import { Search, ArrowLeft, ArrowUpRight, ArrowRight, LogOut, Search as SearchIcon, ClipboardCheck, HardDrive, User as UserIcon, Settings, Plus, Save, Loader2, DollarSign, X, Check, AlertTriangle, Printer, Phone, Smartphone, MessageCircle, MapPin, Facebook, Cpu, RotateCcw } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -50,26 +49,10 @@ export function isWarrantyReturnItem(_item?: any): boolean {
 
 export default function Inspection({ user, onBack, initialInvoice }: { user: User, onBack: () => void, initialInvoice?: Invoice | null }) {
   const { t } = useTranslation();
-  const { hasPermission } = usePermissions(user, 'inventory');
-
-  if (!hasPermission('view')) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full p-8 text-center space-y-4">
-        <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center text-red-500">
-          <ClipboardCheck size={32} />
-        </div>
-        <h2 className="text-xl font-bold text-white">عذراً، ليس لديك صلاحية الوصول</h2>
-        <p className="text-gray-400 max-w-md">يرجى التواصل مع المسؤول للحصول على الصلاحيات اللازمة للوصول لقسم الفحص.</p>
-        <button 
-          onClick={onBack} 
-          className="p-2.5 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white rounded-xl transition-all border border-white/5 flex items-center justify-center"
-          title="خروج للرئيسية"
-        >
-          <LogOut size={20} className="rotate-180" />
-        </button>
-      </div>
-    );
-  }
+  const isAdminOrManager = user?.role === 'admin' || user?.role === 'manager' || !!user?.isPrimary || user?.username === 'admin';
+  const canPhasedInspect = isAdminOrManager || !!user?.permissions?.inspection_phased?.view;
+  const canComprehensiveInspect = isAdminOrManager || !!user?.permissions?.inspection_comprehensive?.view;
+  const canCancelInspection = canPhasedInspect || canComprehensiveInspect;
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -106,7 +89,9 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
 
   // Double Purpose tabs
   const [subTab, setSubTab] = useState<'under_inspection' | 'phased_inspection'>('under_inspection');
-  const [phasedStage, setPhasedStage] = useState<'phase1' | 'phase2'>('phase1');
+  const [inspectionMode, setInspectionMode] = useState<'single' | 'phase1' | 'phase2'>('single');
+  const isPhase1Mode = inspectionMode === 'phase1';
+  const isPhase2Mode = inspectionMode === 'phase2';
   const [selectedOptions, setSelectedOptions] = useState<Record<string, 'action1' | 'action2' | 'action3'>>({});
   const [selectedInvoiceForCancel, setSelectedInvoiceForCancel] = useState<Invoice | null>(null);
   const [showCancelModal, setShowCancelModal] = useState(false);
@@ -123,17 +108,18 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
 
   useEffect(() => {
     if (initialInvoice && items.length > 0 && !selectedInvoice) {
-      if (initialInvoice.status === '21') {
+      if (initialInvoice.status === '22') {
         setSubTab('phased_inspection');
-        setPhasedStage('phase1');
-        openInvoice(initialInvoice);
-      } else if (initialInvoice.status === '22') {
-        setSubTab('phased_inspection');
-        setPhasedStage('phase2');
-        openInvoice(initialInvoice);
+        if (canComprehensiveInspect) {
+          openInvoice(initialInvoice, 'phase2');
+        }
       } else {
         setSubTab('under_inspection');
-        openInvoice(initialInvoice);
+        if (canComprehensiveInspect) {
+          openInvoice(initialInvoice, 'single');
+        } else if (canPhasedInspect) {
+          openInvoice(initialInvoice, 'phase1');
+        }
       }
     }
   }, [initialInvoice, items, selectedInvoice]);
@@ -146,42 +132,35 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
     return () => { unsubInvoices(); unsubItems(); unsubCustomers(); unsubEngineers(); };
   }, []);
 
-  // Initialize selectedOptions on load of invoices
-  useEffect(() => {
-    const newOptions = { ...selectedOptions };
-    let changed = false;
-    invoices.forEach(inv => {
-      if (!newOptions[inv.id!]) {
-        newOptions[inv.id!] = 'action1';
-        changed = true;
-      }
-    });
-    if (changed) {
-      setSelectedOptions(newOptions);
+  const isPhasedOnlyEngineer = canPhasedInspect && !canComprehensiveInspect;
+  const hasNoInspectionPermission = !canPhasedInspect && !canComprehensiveInspect;
+
+  const getInvoiceChoice = (invoiceId?: string): 'action1' | 'action2' | 'action3' => {
+    const stored = invoiceId ? selectedOptions[invoiceId] : undefined;
+    if (subTab === 'phased_inspection') {
+      return stored === 'action2' ? 'action2' : 'action1';
     }
-  }, [invoices]);
+    if (hasNoInspectionPermission) {
+      return 'action1';
+    }
+    if (isPhasedOnlyEngineer) {
+      return stored === 'action2' ? 'action2' : 'action3';
+    }
+    return stored || 'action1';
+  };
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [subTab, phasedStage, search]);
+  }, [subTab, search]);
 
-  const countPhase1Devices = items.filter(i => isShopMaintenanceItem(i) && i.status === '21').reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
   const countPhase2Devices = items.filter(i => isShopMaintenanceItem(i) && i.status === '22').reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
-  const countPhasedDevices = countPhase1Devices + countPhase2Devices;
+  const countPhasedDevices = countPhase2Devices;
 
-  const countInspectionDevices = items.filter(i => isShopMaintenanceItem(i) && (i.status === '20' || i.status === '25' || i.status === 'testing' || i.status === 'inspected')).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) + countPhasedDevices;
+  const countInspectionDevices = items.filter(i => isShopMaintenanceItem(i) && (i.status === '20' || i.status === '25' || i.status === 'testing' || i.status === 'inspected')).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) + countPhase2Devices;
 
   const pendingInvoicesFiltered = invoices.filter(inv => {
     if (isPurchaseInvoice(inv) || isSaleInvoice(inv)) return false;
     return items.some(item => item.invoiceNumber === inv.invoiceNumber && isShopMaintenanceItem(item, inv) && (item.status === '20' || item.status === '25') && item.quantity > 0);
-  }).filter(inv => 
-    (inv.customerName || '').toLowerCase().includes(search.toLowerCase()) || 
-    (inv.invoiceNumber || '').includes(search)
-  ).sort((a, b) => Number(b.invoiceNumber) - Number(a.invoiceNumber));
-
-  const phase1InvoicesFiltered = invoices.filter(inv => {
-    if (isPurchaseInvoice(inv) || isSaleInvoice(inv)) return false;
-    return items.some(item => item.invoiceNumber === inv.invoiceNumber && isShopMaintenanceItem(item, inv) && item.status === '21' && item.quantity > 0);
   }).filter(inv => 
     (inv.customerName || '').toLowerCase().includes(search.toLowerCase()) || 
     (inv.invoiceNumber || '').includes(search)
@@ -197,24 +176,25 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
 
   const activeInvoices = subTab === 'under_inspection' 
     ? pendingInvoicesFiltered 
-    : (phasedStage === 'phase1' ? phase1InvoicesFiltered : phase2InvoicesFiltered);
+    : phase2InvoicesFiltered;
 
   const totalPages = Math.max(1, Math.ceil(activeInvoices.length / itemsPerPage));
   const safeCurrentPage = Math.min(currentPage, totalPages);
   const currentInvoices = activeInvoices.slice((safeCurrentPage - 1) * itemsPerPage, safeCurrentPage * itemsPerPage);
 
   const getInspectionDevicesCount = (invoiceNumber: string) => {
-    return items.filter(item => item.invoiceNumber === invoiceNumber && isShopMaintenanceItem(item) && item.status === '20').reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
+    return items.filter(item => item.invoiceNumber === invoiceNumber && isShopMaintenanceItem(item) && (item.status === '20' || item.status === '25')).reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
   };
 
   const countPhasedInvoicesCount = (invoiceNumber: string, statusToCheck: string) => {
     return items.filter(item => item.invoiceNumber === invoiceNumber && isShopMaintenanceItem(item) && item.status === statusToCheck).reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
   };
 
-  const handleExecuteAction = async (invoice: Invoice) => {
-    const choice = selectedOptions[invoice.id!] || 'action1';
+  const handleExecuteAction = (invoice: Invoice) => {
+    const choice = getInvoiceChoice(invoice.id);
     
     if (choice === 'action2') {
+      if (!canCancelInspection) return;
       setSelectedInvoiceForCancel(invoice);
       setCancelNotes('');
       setShowCancelModal(true);
@@ -223,40 +203,15 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
 
     if (subTab === 'under_inspection') {
       if (choice === 'action3') {
-        // Transition from '20' to '21' (Phased Inspection Phase 1)
-        try {
-          const batch = writeBatch(db);
-          const invRef = doc(db, 'invoices', invoice.id!);
-          batch.update(invRef, {
-            status: '21',
-            updatedAt: serverTimestamp()
-          });
-
-          const invoiceItems = items.filter(i => i.invoiceNumber === invoice.invoiceNumber && i.status === '20');
-          invoiceItems.forEach(item => {
-            const resolvedEntryDate = resolveEntryDateString(item, invoice);
-            batch.update(doc(db, 'invoice_items', item.id!), {
-              status: '21',
-              entryDate: resolvedEntryDate,
-              updatedAt: serverTimestamp()
-            });
-          });
-
-          await batch.commit();
-          showToast(`تم تحويل الفاتورة #${invoice.invoiceNumber} بنجاح إلى الفحص المرحلي.`);
-          setSubTab('phased_inspection');
-          setPhasedStage('phase1');
-        } catch (err) {
-          console.error(err);
-          alert('حدث خطأ أثناء محاولة تسجيل تحويل للفحص المرحلي.');
-        }
+        if (!canPhasedInspect && !canComprehensiveInspect) return;
+        openInvoice(invoice, 'phase1');
       } else {
-        // Diagnose step for status '20'
-        openInvoice(invoice);
+        if (!canComprehensiveInspect) return;
+        openInvoice(invoice, 'single');
       }
     } else {
-      // Diagnose step for status '21' or '22'
-      openInvoice(invoice);
+      if (!canComprehensiveInspect) return;
+      openInvoice(invoice, 'phase2');
     }
   };
 
@@ -484,9 +439,10 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
   };
   const [editingActionIndex, setEditingActionIndex] = useState<number | null>(null);
 
-  const openInvoice = (invoice: Invoice) => {
+  const openInvoice = (invoice: Invoice, mode: 'single' | 'phase1' | 'phase2' = 'single') => {
+    setInspectionMode(mode);
     setSelectedInvoice(invoice);
-    const targetStatus = invoice.status === '21' ? '21' : invoice.status === '22' ? '22' : '20';
+    const targetStatus = mode === 'phase2' ? '22' : '20';
     const avItems = items.filter(i => 
       (String(i.invoiceNumber).trim() === String(invoice.invoiceNumber).trim() || (invoice.id && i.invoiceId === invoice.id)) && 
       (i.status === targetStatus || (targetStatus === '20' && (i.status === '10' || i.status === 'new' || i.status === '20' || i.status === '25')))
@@ -502,17 +458,20 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
     if (avItems.length > 0) {
       const firstItem = avItems[0];
       const isWarranty = toReturnBool(firstItem.isWarrantyReturn) || firstItem.returnLinkStatus === 'approved_linked' || isWarrantyReturnItem(firstItem);
-      if (invoice.status === '22') {
-        // Phase 2: pre-fill first item's report & decision from Phase 1 inputs!
+      if (mode === 'phase2') {
+        // Phase 2: pre-fill first item's report, decision, and parts from Phase 1 inputs!
         const initialDecision = (firstItem.subStatus === 'intact' || firstItem.subStatus === 'unrepairable' || firstItem.subStatus === 'repairing') 
           ? firstItem.subStatus 
           : 'repairing';
+        const prevUnitCost = firstItem.unitCost !== undefined && firstItem.unitCost !== null
+          ? Number(firstItem.unitCost)
+          : (firstItem.quantity > 0 ? Number(firstItem.cost || 0) / Number(firstItem.quantity) : 0);
         setSyncedCurrentActionItem({
           id: firstItem.id!,
           count: firstItem.quantity,
           report: firstItem.engineerReport || (initialDecision === 'repairing' ? 'الجهاز بحاجة إلى صيانة | تشغيل كامل للجهاز' : initialDecision === 'intact' ? 'سليم' : 'لايصلح'),
-          unitCost: isWarranty ? 0 : (firstItem.cost || 0),
-          cost: isWarranty ? 0 : ((firstItem.cost || 0) * firstItem.quantity),
+          unitCost: isWarranty ? 0 : prevUnitCost,
+          cost: isWarranty ? 0 : (prevUnitCost * firstItem.quantity),
           decision: initialDecision as 'repairing' | 'intact' | 'unrepairable',
           isWarrantyReturn: isWarranty,
           returnAction: isWarranty ? 'approved_linked' : 'normal',
@@ -523,10 +482,12 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
           linkedOldCost: firstItem.linkedOldCost || 0,
           linkedOldPartsUsed: firstItem.linkedOldPartsUsed || [],
           linkedOldEngineerReport: firstItem.linkedOldEngineerReport || '',
-          linkedOldTechnician: firstItem.linkedOldTechnician || ''
+          linkedOldTechnician: firstItem.linkedOldTechnician || '',
+          hasNoParts: firstItem.hasNoParts !== undefined ? firstItem.hasNoParts : !(firstItem.partsUsed && firstItem.partsUsed.length > 0),
+          partsUsed: firstItem.partsUsed || []
         });
       } else {
-        // Phase 1 or normal: Reset and initialize one entry form
+        // Phase 1 or single-stage: Reset and initialize one entry form
         setSyncedCurrentActionItem({
           id: firstItem.id!,
           count: firstItem.quantity,
@@ -543,7 +504,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
 
   const handleUpdateCurrentField = (field: string, value: any) => {
     let item = { ...currentActionItem, [field]: value };
-    if (selectedInvoice && selectedInvoice.status === '21') {
+    if (isPhase1Mode) {
       item.unitCost = 0;
       item.cost = 0;
     }
@@ -564,7 +525,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
       item.linkedOldEngineerReport = foundOriginal?.linkedOldEngineerReport || '';
       item.linkedOldTechnician = foundOriginal?.linkedOldTechnician || '';
 
-      if (selectedInvoice && selectedInvoice.status === '22') {
+      if (isPhase2Mode) {
         const latestData = getLatestItemData(value, actionItems);
         if (latestData) {
           const parsed = parseEngineerReport(latestData.report, true);
@@ -574,6 +535,8 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
           item.outcome = parsed.outcome;
           item.unitCost = item.isWarrantyReturn ? 0 : latestData.unitCost;
           item.cost = item.isWarrantyReturn ? 0 : (latestData.unitCost * Number(maxCount || 0));
+          item.hasNoParts = latestData.hasNoParts;
+          item.partsUsed = latestData.partsUsed || [];
         }
       } else {
         item.decision = 'repairing';
@@ -637,7 +600,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
         item.partsUsed = [];
       }
     } else if (field === 'count' || field === 'unitCost') {
-      if (selectedInvoice && selectedInvoice.status !== '21') {
+      if (!isPhase1Mode) {
         item.cost = Number(item.count || 0) * Number(item.unitCost || 0);
       } else {
         item.cost = 0;
@@ -682,7 +645,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
       const remQty = Math.max(0, nextAvailableItem.quantity - usedQty);
       const isNextWarranty = toReturnBool(nextAvailableItem.isWarrantyReturn) || nextAvailableItem.returnLinkStatus === 'approved_linked' || isWarrantyReturnItem(nextAvailableItem);
 
-      if (selectedInvoice && selectedInvoice.status === '22') {
+      if (isPhase2Mode) {
         const latestData = getLatestItemData(nextAvailableItem.id!, nextItems);
         if (latestData) {
           setSyncedCurrentActionItem({
@@ -701,7 +664,9 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
             linkedOldCost: latestData.linkedOldCost || 0,
             linkedOldPartsUsed: latestData.linkedOldPartsUsed || [],
             linkedOldEngineerReport: latestData.linkedOldEngineerReport || '',
-            linkedOldTechnician: latestData.linkedOldTechnician || ''
+            linkedOldTechnician: latestData.linkedOldTechnician || '',
+            hasNoParts: latestData.hasNoParts,
+            partsUsed: latestData.partsUsed || []
           });
         }
       } else {
@@ -749,7 +714,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
       const remQty = Math.max(0, availableItem.quantity - usedQty);
       const isAvailWarranty = toReturnBool(availableItem.isWarrantyReturn) || availableItem.returnLinkStatus === 'approved_linked' || isWarrantyReturnItem(availableItem);
 
-      if (selectedInvoice && selectedInvoice.status === '22') {
+      if (isPhase2Mode) {
         const latestData = getLatestItemData(availableItem.id!, actionItems);
         if (latestData) {
           setSyncedCurrentActionItem({
@@ -768,7 +733,9 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
             linkedOldCost: latestData.linkedOldCost || 0,
             linkedOldPartsUsed: latestData.linkedOldPartsUsed || [],
             linkedOldEngineerReport: latestData.linkedOldEngineerReport || '',
-            linkedOldTechnician: latestData.linkedOldTechnician || ''
+            linkedOldTechnician: latestData.linkedOldTechnician || '',
+            hasNoParts: latestData.hasNoParts,
+            partsUsed: latestData.partsUsed || []
           });
         }
       } else {
@@ -819,16 +786,28 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
       const usedQty = nextItems.reduce((sum, row) => row.id === availableItem.id ? sum + row.count : sum, 0);
       const remQty = Math.max(0, availableItem.quantity - usedQty);
 
-      if (selectedInvoice && selectedInvoice.status === '22') {
+      if (isPhase2Mode) {
         const latestData = getLatestItemData(availableItem.id!, nextItems);
         if (latestData) {
           setSyncedCurrentActionItem({
             id: availableItem.id!,
             count: remQty,
             report: latestData.report,
-            unitCost: latestData.unitCost,
-            cost: latestData.unitCost * remQty,
-            decision: latestData.decision
+            unitCost: latestData.isWarrantyReturn ? 0 : latestData.unitCost,
+            cost: latestData.isWarrantyReturn ? 0 : (latestData.unitCost * remQty),
+            decision: latestData.decision,
+            isWarrantyReturn: !!latestData.isWarrantyReturn,
+            returnAction: latestData.isWarrantyReturn ? 'approved_linked' : 'normal',
+            linkedOldInvoiceId: latestData.linkedOldInvoiceId || '',
+            linkedOldInvoiceNumber: latestData.linkedOldInvoiceNumber || '',
+            linkedOldItemId: latestData.linkedOldItemId || '',
+            linkedOldUnitCost: latestData.linkedOldUnitCost || 0,
+            linkedOldCost: latestData.linkedOldCost || 0,
+            linkedOldPartsUsed: latestData.linkedOldPartsUsed || [],
+            linkedOldEngineerReport: latestData.linkedOldEngineerReport || '',
+            linkedOldTechnician: latestData.linkedOldTechnician || '',
+            hasNoParts: latestData.hasNoParts,
+            partsUsed: latestData.partsUsed || []
           });
         }
       } else {
@@ -1071,7 +1050,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
     if (!selectedInvoice || actionItems.length === 0 || !engineerName) return;
     
     // Validation: if repairing (and NOT an engineer-confirmed return), cost must be > 0.
-    const isPhase1 = selectedInvoice.status === '21';
+    const isPhase1 = isPhase1Mode;
     const hasInvalidCost = !isPhase1 && actionItems.some(row => row.decision === 'repairing' && !row.isWarrantyReturn && row.returnAction !== 'approved_linked' && (Number(row.cost) <= 0 || isNaN(Number(row.cost))));
     if (hasInvalidCost) {
       alert('يجب إدخال تكلفة صيانة أكبر من الصفر للأجهزة التي تحتاج إلى صيانة.');
@@ -1221,24 +1200,18 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
 
       // Determine overall invoice status
       let finalInvoiceStatus = '50';
-      if (selectedInvoice.status === '21') {
+      if (finalItemStatuses.length > 0 && finalItemStatuses.every(s => s === '70' || s === 'cancelled')) {
+        finalInvoiceStatus = '70';
+      } else if (finalItemStatuses.some(s => s === '10' || s === 'new')) {
+        finalInvoiceStatus = '10';
+      } else if (finalItemStatuses.some(s => s === '20')) {
+        finalInvoiceStatus = '20';
+      } else if (finalItemStatuses.some(s => s === '22')) {
         finalInvoiceStatus = '22';
-      } else {
-        if (finalItemStatuses.length > 0 && finalItemStatuses.every(s => s === '70' || s === 'cancelled')) {
-          finalInvoiceStatus = '70';
-        } else if (finalItemStatuses.some(s => s === '10' || s === 'new')) {
-          finalInvoiceStatus = '10';
-        } else if (finalItemStatuses.some(s => s === '20')) {
-          finalInvoiceStatus = '20';
-        } else if (finalItemStatuses.some(s => s === '21')) {
-          finalInvoiceStatus = '21';
-        } else if (finalItemStatuses.some(s => s === '22')) {
-          finalInvoiceStatus = '22';
-        } else if (finalItemStatuses.some(s => s === '30' || s === '35' || s === 'awaiting_approval' || s === 'awaiting_parts')) {
-          finalInvoiceStatus = '30';
-        } else if (finalItemStatuses.some(s => s === '40' || s === 'repairing')) {
-          finalInvoiceStatus = '40';
-        }
+      } else if (finalItemStatuses.some(s => s === '30' || s === '35' || s === 'awaiting_approval' || s === 'awaiting_parts')) {
+        finalInvoiceStatus = '30';
+      } else if (finalItemStatuses.some(s => s === '40' || s === 'repairing')) {
+        finalInvoiceStatus = '40';
       }
 
       batch.update(doc(db, 'invoices', selectedInvoice.id!), {
@@ -1277,14 +1250,12 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
         await handleExportPDFAndWhatsApp(selectedInvoice);
       }
 
-      if (selectedInvoice.status === '21') {
-        showToast('تم حفظ تقرير فحص المهندس (المرحلة الأولى) بنجاح وتحويل الفاتورة إلى المرحلة الثانية للتعميد والتسعير.');
+      if (isPhase1Mode) {
+        showToast('تم حفظ تقرير فحص المهندس (المرحلة الأولى) بنجاح وتحويل الأجهزة إلى المرحلة الثانية للتعميد والتسعير.');
         setSubTab('phased_inspection');
-        setPhasedStage('phase2');
-      } else if (selectedInvoice.status === '22') {
+      } else if (isPhase2Mode) {
         showToast('تم اعتماد الفحص والتسعير (المرحلة الثانية) للمشرف بنجاح للفاتورة.');
         setSubTab('phased_inspection');
-        setPhasedStage('phase2');
       } else {
         showToast('تم حفظ وترحيل نتيجة الفحص الفني للتقرير بنجاح.');
         setSubTab('under_inspection');
@@ -1650,7 +1621,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
     const isSaveDisabled = !currentActionItem.id || 
                            isQuantityInvalid || 
                            !String(currentActionItem.report || '').trim() || 
-                           (selectedInvoice.status !== '21' && currentActionItem.decision === 'repairing' && !isConfirmedReturnForm && (Number(currentActionItem.unitCost) <= 0 || isNaN(Number(currentActionItem.unitCost))));
+                           (!isPhase1Mode && currentActionItem.decision === 'repairing' && !isConfirmedReturnForm && (Number(currentActionItem.unitCost) <= 0 || isNaN(Number(currentActionItem.unitCost))));
 
     return (
       <div className="w-full max-w-full overflow-x-hidden space-y-0 pb-32 md:pb-8" dir="rtl">
@@ -1966,12 +1937,12 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
                  </div>
 
                  {isConfirmedReturnForm ? (
-                   <div className={`flex items-center gap-2 px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-black ${selectedInvoice?.status === '21' ? 'hidden' : 'flex'}`}>
+                   <div className={`flex items-center gap-2 px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-black ${isPhase1Mode ? 'hidden' : 'flex'}`}>
                      <RotateCcw size={14} />
                      <span>مرتجع مجاني (0 {selectedInvoice?.currency || 'USD'}) — تحويل مباشر للصيانة</span>
                    </div>
                  ) : (
-                 <div className={`flex-row items-center gap-4 transition-opacity ${currentActionItem.decision !== 'repairing' ? 'opacity-50 pointer-events-none' : ''} w-full ${selectedInvoice?.status === '21' ? 'hidden' : 'flex'} md:w-auto`}>
+                 <div className={`flex-row items-center gap-4 transition-opacity ${currentActionItem.decision !== 'repairing' ? 'opacity-50 pointer-events-none' : ''} w-full ${isPhase1Mode ? 'hidden' : 'flex'} md:w-auto`}>
                    <div className="flex items-center gap-2 flex-1 md:flex-none">
                      <label className="text-xs text-gray-500 whitespace-nowrap">التكلفة للوحدة</label>
                       <input 
@@ -2134,16 +2105,28 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
                           if (availableItem) {
                             const usedQty = actionItems.reduce((sum, row) => row.id === availableItem.id ? sum + row.count : sum, 0);
                             const remQty = Math.max(0, availableItem.quantity - usedQty);
-                            if (selectedInvoice && selectedInvoice.status === '22') {
+                            if (isPhase2Mode) {
                               const latestData = getLatestItemData(availableItem.id!, actionItems);
                               if (latestData) {
                                 setSyncedCurrentActionItem({
                                   id: availableItem.id!,
                                   count: remQty,
                                   report: latestData.report,
-                                  unitCost: latestData.unitCost,
-                                  cost: latestData.unitCost * remQty,
-                                  decision: latestData.decision
+                                  unitCost: latestData.isWarrantyReturn ? 0 : latestData.unitCost,
+                                  cost: latestData.isWarrantyReturn ? 0 : (latestData.unitCost * remQty),
+                                  decision: latestData.decision,
+                                  isWarrantyReturn: !!latestData.isWarrantyReturn,
+                                  returnAction: latestData.isWarrantyReturn ? 'approved_linked' : 'normal',
+                                  linkedOldInvoiceId: latestData.linkedOldInvoiceId || '',
+                                  linkedOldInvoiceNumber: latestData.linkedOldInvoiceNumber || '',
+                                  linkedOldItemId: latestData.linkedOldItemId || '',
+                                  linkedOldUnitCost: latestData.linkedOldUnitCost || 0,
+                                  linkedOldCost: latestData.linkedOldCost || 0,
+                                  linkedOldPartsUsed: latestData.linkedOldPartsUsed || [],
+                                  linkedOldEngineerReport: latestData.linkedOldEngineerReport || '',
+                                  linkedOldTechnician: latestData.linkedOldTechnician || '',
+                                  hasNoParts: latestData.hasNoParts,
+                                  partsUsed: latestData.partsUsed || []
                                 });
                               }
                             } else {
@@ -2185,7 +2168,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
                       <th className="px-4 py-4 text-center whitespace-nowrap">الكمية</th>
                       <th className="px-4 py-4 text-center whitespace-nowrap">القرار</th>
                       <th className="px-4 py-4 whitespace-nowrap">تقرير الفحص</th>
-                      {selectedInvoice?.status !== '21' && <th className="px-4 py-4 text-center whitespace-nowrap">التكلفة</th>}
+                      {!isPhase1Mode && <th className="px-4 py-4 text-center whitespace-nowrap">التكلفة</th>}
                       <th className="px-4 py-4 pl-6 text-center whitespace-nowrap">الإجراءات</th>
                    </tr>
                  </thead>
@@ -2232,7 +2215,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
                               );
                             })()}
                           </td>
-                         {selectedInvoice?.status !== '21' && (
+                         {!isPhase1Mode && (
                            <td className="px-4 py-3 text-purple-400 font-bold text-center whitespace-nowrap font-mono">
                              {(item.isWarrantyReturn || item.returnAction === 'approved_linked')
                                ? <span className="text-cyan-400 text-xs">مرتجع (0)</span>
@@ -2255,7 +2238,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
             </div>
           )}
 
-          {selectedInvoice?.status !== '21' && (
+          {!isPhase1Mode && (
             <div className="flex bg-purple-600/10 border-y sm:border border-purple-600/30 p-5 sm:p-8 rounded-none sm:rounded-[2.5rem] items-center justify-between shadow-2xl mt-6">
               <div>
                 <p className="text-purple-500 text-sm font-black uppercase tracking-widest">إجمالي التكلفة التقديرية</p>
@@ -2304,7 +2287,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
                 partsUsed: parts,
                 hasNoParts: parts.length > 0 ? false : currentActionItem.hasNoParts
               };
-              if (selectedInvoice && selectedInvoice.status === '21') {
+              if (isPhase1Mode) {
                 updatedItem.unitCost = 0;
                 updatedItem.cost = 0;
               }
@@ -2381,7 +2364,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
               )}
               <span className="text-2xl sm:text-3xl font-black font-mono tracking-wider drop-shadow-md">{countPhasedDevices}</span>
               <span className="text-xs font-bold font-cairo mt-1 text-purple-100">أجهزة قيد فحص مرحلي</span>
-              <span className="text-[9px] text-purple-200 opacity-75">على مرحلتين</span>
+              <span className="text-[9px] text-purple-200 opacity-75">التعميد والتسعير (المرحلة الثانية)</span>
             </button>
           </div>
         </div>
@@ -2399,42 +2382,6 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
           />
         </div>
       </div>
-
-      {subTab === 'phased_inspection' && (
-        <div className="grid grid-cols-2 gap-4 px-2">
-          {/* Phase 1 card */}
-          <button
-            onClick={() => setPhasedStage('phase1')}
-            className={`p-4 rounded-2xl border text-right transition-all flex items-center justify-between cursor-pointer ${
-              phasedStage === 'phase1'
-                ? 'bg-purple-600/10 border-purple-500 text-purple-400'
-                : 'bg-[#1a1a1a] border-white/5 text-gray-400 hover:border-white/10'
-            }`}
-          >
-            <div>
-              <p className="text-xs text-gray-500 font-bold">فحص مرحلة أولى</p>
-              <h3 className="text-sm font-black font-cairo mt-1">تقرير المهندس (بدون سعر)</h3>
-            </div>
-            <div className="text-2xl font-black font-mono">{countPhase1Devices}</div>
-          </button>
-
-          {/* Phase 2 card */}
-          <button
-            onClick={() => setPhasedStage('phase2')}
-            className={`p-4 rounded-2xl border text-right transition-all flex items-center justify-between cursor-pointer ${
-              phasedStage === 'phase2'
-                ? 'bg-purple-600/10 border-purple-500 text-purple-400'
-                : 'bg-[#1a1a1a] border-white/5 text-gray-400 hover:border-white/10'
-            }`}
-          >
-            <div>
-              <p className="text-xs text-gray-500 font-bold">مرحلة ثانية</p>
-              <h3 className="text-sm font-black font-cairo mt-1">التعميد والتسعير من المشرف</h3>
-            </div>
-            <div className="text-2xl font-black font-mono">{countPhase2Devices}</div>
-          </button>
-        </div>
-      )}
 
       <div className="bg-[#1a1a1a] border-y border-white/5 overflow-hidden shadow-2xl">
         <div className="overflow-x-auto">
@@ -2490,7 +2437,14 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
             </thead>
             <tbody className="divide-y divide-white/5 text-[10px] sm:text-xs">
               {currentInvoices.map((invoice, idx) => {
-                const currentChoice = selectedOptions[invoice.id!] || 'action1';
+                const currentChoice = getInvoiceChoice(invoice.id);
+                const isExecuteDisabled =
+                  hasNoInspectionPermission ||
+                  (currentChoice === 'action2' && !canCancelInspection) ||
+                  (subTab === 'under_inspection' && currentChoice === 'action1' && !canComprehensiveInspect) ||
+                  (subTab === 'under_inspection' && currentChoice === 'action3' && !canPhasedInspect && !canComprehensiveInspect) ||
+                  (subTab === 'phased_inspection' && currentChoice !== 'action2' && !canComprehensiveInspect);
+
                 return (
                   <tr key={invoice.id ? `insp-inv-${invoice.id}-${idx}` : `insp-inv-idx-${idx}`} className="hover:bg-white/5 transition-colors">
                     <td className="px-2 py-2 font-mono text-white text-center whitespace-nowrap">{invoice.invoiceNumber}</td>
@@ -2500,62 +2454,100 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
                     <td className="px-2 py-2 font-mono text-purple-400 font-bold text-center whitespace-nowrap">
                       {subTab === 'under_inspection' 
                         ? getInspectionDevicesCount(invoice.invoiceNumber)
-                        : countPhasedInvoicesCount(invoice.invoiceNumber, phasedStage === 'phase1' ? '21' : '22')}
+                        : countPhasedInvoicesCount(invoice.invoiceNumber, '22')}
                     </td>
                     <td className="px-1 py-2 whitespace-nowrap text-center">
                       {subTab === 'under_inspection' ? (
                         <div className="grid grid-cols-3 gap-0.5 w-32 sm:w-36 mx-auto items-center justify-items-center">
                           {/* 1. إلغاء (action2) */}
-                          <label className="flex items-center justify-center cursor-pointer p-1 rounded-md hover:bg-rose-500/10 transition-colors" title="إلغاء العملية وسحب الأجهزة">
+                          <label className={`flex items-center justify-center p-1 rounded-md transition-colors ${canCancelInspection ? 'cursor-pointer hover:bg-rose-500/10' : 'cursor-not-allowed opacity-40'}`} title={canCancelInspection ? 'إلغاء العملية وسحب الأجهزة' : 'غير مصرح'}>
                             <input
                               type="radio"
                               name={`action-${invoice.id}`}
+                              disabled={!canCancelInspection}
                               checked={currentChoice === 'action2'}
-                              onChange={() => setSelectedOptions(prev => ({ ...prev, [invoice.id!]: 'action2' }))}
-                              className="accent-rose-500 w-4 h-4 cursor-pointer ring-1 ring-rose-500/40 rounded-full"
+                              onClick={() => {
+                                if (!canCancelInspection) return;
+                                setSelectedOptions(prev => ({
+                                  ...prev,
+                                  [invoice.id!]: currentChoice === 'action2' ? (isPhasedOnlyEngineer ? 'action3' : 'action1') : 'action2'
+                                }));
+                              }}
+                              onChange={() => {}}
+                              className="accent-rose-500 w-4 h-4 cursor-pointer ring-1 ring-rose-500/40 rounded-full disabled:cursor-not-allowed"
                             />
                           </label>
-                          {/* 2. تحويل لفحص مرحلي (action3) */}
-                          <label className="flex items-center justify-center cursor-pointer p-1 rounded-md hover:bg-amber-500/10 transition-colors" title="تحويل لفحص مرحلي">
+                          {/* 2. فحص مرحلي (action3) */}
+                          <label className={`flex items-center justify-center p-1 rounded-md transition-colors ${canComprehensiveInspect ? 'cursor-pointer hover:bg-amber-500/10' : isPhasedOnlyEngineer ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'}`} title={canComprehensiveInspect ? 'فحص مرحلي (تحديد / إلغاء التحديد)' : isPhasedOnlyEngineer ? 'فحص مرحلي (محدد افتراضياً)' : 'غير مصرح'}>
                             <input
                               type="radio"
                               name={`action-${invoice.id}`}
+                              disabled={hasNoInspectionPermission}
                               checked={currentChoice === 'action3'}
-                              onChange={() => setSelectedOptions(prev => ({ ...prev, [invoice.id!]: 'action3' }))}
-                              className="accent-amber-500 w-4 h-4 cursor-pointer ring-1 ring-amber-500/40 rounded-full"
+                              onClick={() => {
+                                if (hasNoInspectionPermission) return;
+                                if (isPhasedOnlyEngineer) {
+                                  setSelectedOptions(prev => ({ ...prev, [invoice.id!]: 'action3' }));
+                                } else if (canComprehensiveInspect) {
+                                  setSelectedOptions(prev => ({
+                                    ...prev,
+                                    [invoice.id!]: currentChoice === 'action3' ? 'action1' : 'action3'
+                                  }));
+                                }
+                              }}
+                              onChange={() => {}}
+                              className="accent-amber-500 w-4 h-4 cursor-pointer ring-1 ring-amber-500/40 rounded-full disabled:cursor-not-allowed"
                             />
                           </label>
                           {/* 3. إجراء فحص (action1) */}
-                          <label className="flex items-center justify-center cursor-pointer p-1 rounded-md hover:bg-purple-500/10 transition-colors" title="إجراء فحص">
+                          <label className={`flex items-center justify-center p-1 rounded-md transition-colors ${canComprehensiveInspect ? 'cursor-pointer hover:bg-purple-500/10' : 'cursor-not-allowed opacity-40'}`} title={canComprehensiveInspect ? 'إجراء فحص شامل' : 'للفحص الشامل فقط'}>
                             <input
                               type="radio"
                               name={`action-${invoice.id}`}
+                              disabled={!canComprehensiveInspect}
                               checked={currentChoice === 'action1'}
-                              onChange={() => setSelectedOptions(prev => ({ ...prev, [invoice.id!]: 'action1' }))}
-                              className="accent-purple-500 w-4 h-4 cursor-pointer ring-1 ring-purple-500/40 rounded-full"
+                              onClick={() => {
+                                if (!canComprehensiveInspect) return;
+                                setSelectedOptions(prev => ({ ...prev, [invoice.id!]: 'action1' }));
+                              }}
+                              onChange={() => {}}
+                              className="accent-purple-500 w-4 h-4 cursor-pointer ring-1 ring-purple-500/40 rounded-full disabled:cursor-not-allowed"
                             />
                           </label>
                         </div>
                       ) : (
                         <div className="grid grid-cols-2 gap-0.5 w-24 sm:w-28 mx-auto items-center justify-items-center">
                           {/* 1. إلغاء (action2) */}
-                          <label className="flex items-center justify-center cursor-pointer p-1 rounded-md hover:bg-rose-500/10 transition-colors" title="إلغاء">
+                          <label className={`flex items-center justify-center p-1 rounded-md transition-colors ${canCancelInspection ? 'cursor-pointer hover:bg-rose-500/10' : 'cursor-not-allowed opacity-40'}`} title={canCancelInspection ? 'إلغاء العملية' : 'غير مصرح'}>
                             <input
                               type="radio"
                               name={`action-${invoice.id}`}
+                              disabled={!canCancelInspection}
                               checked={currentChoice === 'action2'}
-                              onChange={() => setSelectedOptions(prev => ({ ...prev, [invoice.id!]: 'action2' }))}
-                              className="accent-rose-500 w-4 h-4 cursor-pointer ring-1 ring-rose-500/40 rounded-full"
+                              onClick={() => {
+                                if (!canCancelInspection) return;
+                                setSelectedOptions(prev => ({
+                                  ...prev,
+                                  [invoice.id!]: currentChoice === 'action2' ? 'action1' : 'action2'
+                                }));
+                              }}
+                              onChange={() => {}}
+                              className="accent-rose-500 w-4 h-4 cursor-pointer ring-1 ring-rose-500/40 rounded-full disabled:cursor-not-allowed"
                             />
                           </label>
                           {/* 2. معاينة واعتماد (action1) */}
-                          <label className="flex items-center justify-center cursor-pointer p-1 rounded-md hover:bg-purple-500/10 transition-colors" title="معاينة واعتماد">
+                          <label className={`flex items-center justify-center p-1 rounded-md transition-colors ${canComprehensiveInspect ? 'cursor-pointer hover:bg-purple-500/10' : 'cursor-not-allowed opacity-40'}`} title={canComprehensiveInspect ? 'معاينة واعتماد وتسعير' : 'صلاحية المشرف / الفحص الشامل فقط'}>
                             <input
                               type="radio"
                               name={`action-${invoice.id}`}
+                              disabled={!canComprehensiveInspect}
                               checked={currentChoice === 'action1'}
-                              onChange={() => setSelectedOptions(prev => ({ ...prev, [invoice.id!]: 'action1' }))}
-                              className="accent-purple-500 w-4 h-4 cursor-pointer ring-1 ring-purple-500/40 rounded-full"
+                              onClick={() => {
+                                if (!canComprehensiveInspect) return;
+                                setSelectedOptions(prev => ({ ...prev, [invoice.id!]: 'action1' }));
+                              }}
+                              onChange={() => {}}
+                              className="accent-purple-500 w-4 h-4 cursor-pointer ring-1 ring-purple-500/40 rounded-full disabled:cursor-not-allowed"
                             />
                           </label>
                         </div>
@@ -2564,12 +2556,15 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
                     <td className="px-2 py-1.5 text-center whitespace-nowrap">
                       <button 
                         onClick={() => handleExecuteAction(invoice)}
-                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black transition-all inline-flex items-center justify-center gap-1 cursor-pointer active:scale-95 shadow-sm whitespace-nowrap ${
-                          currentChoice === 'action2' 
-                            ? 'bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/30' 
+                        disabled={isExecuteDisabled}
+                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black transition-all inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-sm ${
+                          isExecuteDisabled
+                            ? 'opacity-35 cursor-not-allowed bg-white/5 text-gray-500 border border-white/10'
+                            : currentChoice === 'action2' 
+                            ? 'cursor-pointer active:scale-95 bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/30' 
                             : currentChoice === 'action3'
-                            ? 'bg-amber-600/20 hover:bg-amber-600 text-amber-400 hover:text-white border border-amber-500/30'
-                            : 'bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/30'
+                            ? 'cursor-pointer active:scale-95 bg-amber-600/20 hover:bg-amber-600 text-amber-400 hover:text-white border border-amber-500/30'
+                            : 'cursor-pointer active:scale-95 bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/30'
                         }`}
                       >
                         <span>تنفيذ</span>
@@ -2584,11 +2579,9 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
               {activeInvoices.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-2 py-8 text-center text-[10px] text-gray-500 font-bold">
-                    {subTab === 'new_devices' 
-                      ? 'لا يوجد أجهزة جديدة بانتظار دخول الفحص.' 
-                      : subTab === 'under_inspection' 
+                    {subTab === 'under_inspection' 
                       ? 'لا توجد أجهزة قيد الفحص حالياً.' 
-                      : 'لا توجد أجهزة قيد فحص مرحلي في هذه المرحلة حالياً.'}
+                      : 'لا توجد أجهزة في المرحلة الثانية للتعميد والتسعير حالياً.'}
                   </td>
                 </tr>
               )}
@@ -2762,7 +2755,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
                 partsUsed: parts,
                 hasNoParts: parts.length > 0 ? false : currentActionItem.hasNoParts
               };
-              if (selectedInvoice && selectedInvoice.status === '21') {
+              if (isPhase1Mode) {
                 updatedItem.unitCost = 0;
                 updatedItem.cost = 0;
               }
