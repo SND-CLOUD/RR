@@ -2385,24 +2385,24 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
 
       <div className="bg-[#1a1a1a] border-y border-white/5 overflow-hidden shadow-2xl">
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-right select-none">
+          <table className="w-full table-fixed sm:table-auto border-collapse text-right select-none">
             <thead className="bg-white/5 border-b border-white/10 text-gray-400 text-[10px] sm:text-xs">
               <tr>
-                <th className="px-2 py-2 font-bold text-center whitespace-nowrap w-16 leading-tight">
+                <th className="px-1 sm:px-2 py-2 font-bold text-center whitespace-nowrap w-12 sm:w-16 leading-tight">
                   <div>رقم</div>
                   <div className="text-[9px] text-gray-400 font-medium">الفاتورة</div>
                 </th>
-                <th className="px-3 py-2 font-bold text-right leading-tight">
+                <th className="px-1.5 sm:px-3 py-2 font-bold text-right leading-tight">
                   <div>اسم</div>
                   <div className="text-[9px] text-gray-400 font-medium">العميل</div>
                 </th>
-                <th className="px-2 py-2 font-bold text-center whitespace-nowrap w-14 leading-tight">
+                <th className="px-1 sm:px-2 py-2 font-bold text-center whitespace-nowrap w-11 sm:w-14 leading-tight">
                   <div>عدد</div>
                   <div className="text-[9px] text-gray-400 font-medium">الأجهزة</div>
                 </th>
-                <th className="px-1 py-2 font-bold text-center whitespace-nowrap w-32 sm:w-36">
+                <th className="px-0.5 sm:px-1 py-2 font-bold text-center whitespace-nowrap w-28 sm:w-36">
                   {subTab === 'under_inspection' ? (
-                    <div className="grid grid-cols-3 gap-0.5 w-32 sm:w-36 mx-auto text-center font-bold leading-tight text-[9px] sm:text-[10px]">
+                    <div className="grid grid-cols-3 gap-0.5 w-28 sm:w-36 mx-auto text-center font-bold leading-tight text-[9px] sm:text-[10px]">
                       <div className="text-rose-400">
                         <div>إلغاء</div>
                         <div className="text-[8px] sm:text-[9px] text-rose-400/80 font-medium">العملية</div>
@@ -2429,7 +2429,7 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
                     </div>
                   )}
                 </th>
-                <th className="px-2 py-2 font-bold text-center whitespace-nowrap w-16 leading-tight">
+                <th className="px-1 sm:px-2 py-2 font-bold text-center whitespace-nowrap w-[62px] sm:w-16 leading-tight">
                   <div>تنفيذ</div>
                   <div className="text-[9px] text-gray-400 font-medium">الإجراء</div>
                 </th>
@@ -2447,18 +2447,18 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
 
                 return (
                   <tr key={invoice.id ? `insp-inv-${invoice.id}-${idx}` : `insp-inv-idx-${idx}`} className="hover:bg-white/5 transition-colors">
-                    <td className="px-2 py-2 font-mono text-white text-center whitespace-nowrap">{invoice.invoiceNumber}</td>
-                    <td className="px-3 py-2 font-bold text-white text-right whitespace-nowrap truncate" title={invoice.customerName || getCustomerName(invoice.customerId)}>
+                    <td className="px-1 sm:px-2 py-2 font-mono text-white text-center whitespace-nowrap">{invoice.invoiceNumber}</td>
+                    <td className="px-1.5 sm:px-3 py-2 font-bold text-white text-right whitespace-nowrap truncate overflow-hidden" title={invoice.customerName || getCustomerName(invoice.customerId)}>
                       {invoice.customerName || getCustomerName(invoice.customerId)}
                     </td>
-                    <td className="px-2 py-2 font-mono text-purple-400 font-bold text-center whitespace-nowrap">
+                    <td className="px-1 sm:px-2 py-2 font-mono text-purple-400 font-bold text-center whitespace-nowrap">
                       {subTab === 'under_inspection' 
                         ? getInspectionDevicesCount(invoice.invoiceNumber)
                         : countPhasedInvoicesCount(invoice.invoiceNumber, '22')}
                     </td>
-                    <td className="px-1 py-2 whitespace-nowrap text-center">
+                    <td className="px-0.5 sm:px-1 py-2 whitespace-nowrap text-center">
                       {subTab === 'under_inspection' ? (
-                        <div className="grid grid-cols-3 gap-0.5 w-32 sm:w-36 mx-auto items-center justify-items-center">
+                        <div className="grid grid-cols-3 gap-0.5 w-28 sm:w-36 mx-auto items-center justify-items-center">
                           {/* 1. إلغاء (action2) */}
                           <label className={`flex items-center justify-center p-1 rounded-md transition-colors ${canCancelInspection ? 'cursor-pointer hover:bg-rose-500/10' : 'cursor-not-allowed opacity-40'}`} title={canCancelInspection ? 'إلغاء العملية وسحب الأجهزة' : 'غير مصرح'}>
                             <input
@@ -2553,11 +2553,11 @@ export default function Inspection({ user, onBack, initialInvoice }: { user: Use
                         </div>
                       )}
                     </td>
-                    <td className="px-2 py-1.5 text-center whitespace-nowrap">
+                    <td className="px-1 sm:px-2 py-1.5 text-center whitespace-nowrap">
                       <button 
                         onClick={() => handleExecuteAction(invoice)}
                         disabled={isExecuteDisabled}
-                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black transition-all inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-sm ${
+                        className={`px-2 sm:px-3 py-1.5 rounded-xl text-[10px] font-black transition-all inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-sm ${
                           isExecuteDisabled
                             ? 'opacity-35 cursor-not-allowed bg-white/5 text-gray-500 border border-white/10'
                             : currentChoice === 'action2' 

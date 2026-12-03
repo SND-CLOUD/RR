@@ -6,7 +6,6 @@ import { sharePdfFile, openWhatsApp } from '../../lib/shareHelper';
 import { collection, onSnapshot, doc, writeBatch, serverTimestamp, getDoc } from '../../firebase';
 import { db } from '../../firebase';
 import { Invoice, InvoiceItem, User, Customer, isShopMaintenanceItem, isPurchaseInvoice, isSaleInvoice } from '../../types';
-import { usePermissions } from '../../hooks/usePermissions';
 import { useTranslation } from 'react-i18next';
 import { Search, ArrowLeft, ArrowUpRight, ArrowRight, Search as SearchIcon, User as UserIcon, ArrowDownCircle, Wrench, Plus, Save, Loader2, Info, X, Printer, MessageCircle, MapPin, Facebook, Phone, Smartphone, Edit2, Trash2, Cpu, RotateCcw } from 'lucide-react';
 import { ElectronicPartsSelectionModal } from '../ElectronicPartsSelectionModal';
@@ -28,26 +27,6 @@ import {
 
 export default function Maintenance({ user, onBack, initialInvoice }: { user: User, onBack: () => void, initialInvoice?: Invoice | null }) {
   const { t } = useTranslation();
-  const { hasPermission } = usePermissions(user, 'inventory');
-
-  if (!hasPermission('view')) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full p-8 text-center space-y-4">
-        <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center text-red-500">
-          <Wrench size={32} />
-        </div>
-        <h2 className="text-xl font-bold text-white">عذراً، ليس لديك صلاحية الوصول</h2>
-        <p className="text-gray-400 max-w-md">يرجى التواصل مع المسؤول للحصول على الصلاحيات اللازمة للوصول لقسم الصيانة.</p>
-        <button 
-          onClick={onBack} 
-          className="p-2.5 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white rounded-xl transition-all border border-white/5"
-          title="العودة للرئيسية"
-        >
-          <ArrowRight size={20} />
-        </button>
-      </div>
-    );
-  }
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -1739,46 +1718,57 @@ export default function Maintenance({ user, onBack, initialInvoice }: { user: Us
 
       <div className="bg-[#1a1a1a] border sm:border-y border-white/5 overflow-hidden w-full sm:rounded-xl shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-right border-collapse select-none">
-            <thead className="bg-white/5 border-b border-white/10 text-gray-400 text-[9px] sm:text-[10px]">
+          <table className="w-full table-fixed sm:table-auto text-right border-collapse select-none">
+            <thead className="bg-white/5 border-b border-white/10 text-gray-400 text-[10px] sm:text-xs">
               <tr>
-                <th className="px-2 py-2 font-bold text-center whitespace-nowrap">{t('movement.invoiceRef', 'Invoice #')}</th>
-                <th className="px-2 py-2 font-bold text-center whitespace-nowrap">{t('movement.customerRef', 'Customer #')}</th>
-                <th className="px-2 py-2 font-bold text-right">{t('movement.customerName', 'Name')}</th>
-                <th className="px-2 py-2 font-bold text-center whitespace-nowrap">{t('movement.devicesCount', 'Devices Count')}</th>
-                <th className="px-2 py-2 font-bold text-center whitespace-nowrap">{t('movement.actionBtn', 'Action')}</th>
+                <th className="px-1.5 py-2 font-bold text-center whitespace-nowrap w-12 sm:w-16 leading-tight">
+                  <div>رقم</div>
+                  <div className="text-[9px] text-gray-400 font-medium">الفاتورة</div>
+                </th>
+                <th className="px-2 sm:px-3 py-2 font-bold text-right leading-tight">
+                  <div>اسم</div>
+                  <div className="text-[9px] text-gray-400 font-medium">العميل</div>
+                </th>
+                <th className="px-1.5 py-2 font-bold text-center whitespace-nowrap w-12 sm:w-16 leading-tight">
+                  <div>عدد</div>
+                  <div className="text-[9px] text-gray-400 font-medium">الأجهزة</div>
+                </th>
+                <th className="px-1.5 sm:px-2 py-2 font-bold text-center whitespace-nowrap w-[72px] sm:w-20 leading-tight">
+                  <div>تنفيذ</div>
+                  <div className="text-[9px] text-gray-400 font-medium">الإجراء</div>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5 text-slate-300 text-[10px] sm:text-xs">
               {currentInvoices.map((invoice, idx) => (
                 <tr key={invoice.id ? `maint-inv-${invoice.id}-${idx}` : `maint-inv-idx-${idx}`} className="hover:bg-white/5 transition-colors">
-                  <td className="px-2 py-2 font-mono text-white text-center whitespace-nowrap">{invoice.invoiceNumber}</td>
-                  <td className="px-2 py-2 font-mono text-gray-400 text-center whitespace-nowrap">{getCustomerNumber(invoice.customerId)}</td>
-                  <td className="px-2 py-2 font-bold truncate">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span>{invoice.customerName || getCustomerName(invoice.customerId)}</span>
+                  <td className="px-1.5 py-2 font-mono text-white text-center whitespace-nowrap">{invoice.invoiceNumber}</td>
+                  <td className="px-2 sm:px-3 py-2 font-bold overflow-hidden" title={invoice.customerName || getCustomerName(invoice.customerId)}>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="truncate">{invoice.customerName || getCustomerName(invoice.customerId)}</span>
                       {items.some(it => it.invoiceNumber === invoice.invoiceNumber && MAINTENANCE_ELIGIBLE_STATUSES.includes(it.status) && it.isWarrantyReturn) && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[9px] font-bold">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[9px] font-bold shrink-0">
                           <RotateCcw size={9} />
                           مرتجع صيانة
                         </span>
                       )}
                     </div>
                   </td>
-                  <td className="px-2 py-2 font-mono text-orange-400 font-bold text-center whitespace-nowrap">{getInspectedCount(invoice.invoiceNumber)}</td>
-                  <td className="px-2 py-2 text-center whitespace-nowrap">
+                  <td className="px-1.5 py-2 font-mono text-orange-400 font-bold text-center whitespace-nowrap">{getInspectedCount(invoice.invoiceNumber)}</td>
+                  <td className="px-1 sm:px-2 py-1.5 text-center whitespace-nowrap">
                     <button 
                       onClick={() => openInvoice(invoice)}
-                      className="px-3 py-1.5 bg-orange-600/20 hover:bg-orange-600 text-orange-500 hover:text-white rounded-lg text-[9px] sm:text-[10px] font-bold font-cairo transition-all inline-flex items-center gap-1.5 whitespace-nowrap"
+                      className="px-2 sm:px-3 py-1.5 bg-orange-600/20 hover:bg-orange-600 text-orange-500 hover:text-white rounded-xl text-[10px] font-black font-cairo transition-all inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-sm border border-orange-500/30 cursor-pointer active:scale-95"
                     >
-                      {t('movement.maintain', 'Process')} <ArrowUpRight size={12} className="rtl:-scale-x-100" />
+                      <span>{t('movement.maintain', 'Process')}</span>
+                      <ArrowUpRight size={12} className="rtl:-scale-x-100" />
                     </button>
                   </td>
                 </tr>
               ))}
               {pendingInvoices.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-2 py-8 text-center text-gray-500 font-bold font-cairo text-xs">{t('movement.noPendingMaintenance', 'No pending maintenance actions.')}</td>
+                  <td colSpan={4} className="px-2 py-8 text-center text-gray-500 font-bold font-cairo text-xs">{t('movement.noPendingMaintenance', 'No pending maintenance actions.')}</td>
                 </tr>
               )}
             </tbody>

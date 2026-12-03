@@ -2277,7 +2277,7 @@ export default function App() {
 
           {/* Bottom Navigation - Mobile Toolbar */}
           <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-[#0f0f0f]/95 border-t border-slate-200 dark:border-white/5 py-1 px-1 sm:px-2 flex items-center justify-between shadow-[0_-6px_24px_-8px_rgba(15,23,42,0.08)] dark:shadow-2xl mobile-bottom-nav" dir="rtl">
-            {/* Right Group (2 items): دخول أجهزة + فحص */}
+            {/* Right Group (3 items): دخول أجهزة + فحص + بحث سريع */}
             <div className="flex-1 flex items-center justify-around min-w-0">
               <MobileNavItem 
                 active={activeTab === 'device-intake'} 
@@ -2291,6 +2291,13 @@ export default function App() {
                 onClick={() => setActiveTab('inspection')} 
                 icon={<ClipboardCheck size={20} />} 
                 label="فحص"
+                colorClass="text-orange-600 dark:text-orange-400"
+              />
+              <MobileNavItem 
+                active={activeTab === 'search'} 
+                onClick={() => { setSearchInitialTab(undefined); setActiveTab('search'); }} 
+                icon={<Search size={20} />} 
+                label="بحث سريع"
                 colorClass="text-orange-600 dark:text-orange-400"
               />
             </div>

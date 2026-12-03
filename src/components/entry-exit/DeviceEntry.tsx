@@ -14,7 +14,6 @@ import {
   HardDrive,
   AlertTriangle,
   Info,
-  CheckCircle,
   Loader2,
   ChevronRight,
   X,
@@ -101,7 +100,6 @@ export default function DeviceEntry({ onBack, user }: { onBack: () => void, user
 
   const [shopConfig, setShopConfig] = useState<any>(null);
   const [showPreview, setShowPreview] = useState(false);
-  const [successInfo, setSuccessInfo] = useState<any>(null);
   
   useEffect(() => {
     localStorage.setItem('entry_visible_columns', JSON.stringify(visibleColumns));
@@ -572,10 +570,7 @@ export default function DeviceEntry({ onBack, user }: { onBack: () => void, user
         }
       }
 
-      // Success Handling
-      setSuccessInfo({ invoiceNumber: finalAssignedInvoiceNumber });
-
-      // Reset form on success
+      // Reset form on success and return to entry hub
       setCustomer({ name: '', phone1: '', phone2: '', notes: '' });
       setItems([]);
       setCurrentDevice(initialDeviceState);
@@ -584,6 +579,7 @@ export default function DeviceEntry({ onBack, user }: { onBack: () => void, user
       setNoPhone(false);
       setShowPreview(false);
       setInvoiceNumber((Number(finalAssignedInvoiceNumber) + 1).toString());
+      onBack();
       
     } catch (error: any) {
       setErrorMsg(`Error saving: ${error.message || error}`);
@@ -644,34 +640,6 @@ export default function DeviceEntry({ onBack, user }: { onBack: () => void, user
              <button onClick={() => setErrorMsg(null)} className="w-full bg-white/5 hover:bg-white/10 text-white font-black py-4 rounded-2xl transition-all border border-white/10">
                {t('addInvoice.cancel')}
              </button>
-          </div>
-        </div>
-      )}
-
-      {/* Success Modal */}
-      {successInfo && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 pointer-events-auto">
-          <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={() => setSuccessInfo(null)}></div>
-          <div className="relative bg-[#1a1a1a] p-8 w-full max-w-sm rounded-[2.5rem] border border-white/10 shadow-2xl space-y-6 text-center">
-             <div className="w-24 h-24 bg-green-500/10 text-green-500 rounded-full flex items-center justify-center mx-auto border-4 border-green-500/20">
-                <CheckCircle size={48} className="stroke-[3]" />
-             </div>
-             <div className="space-y-4">
-                <h3 className="text-2xl font-black">تم حفظ الفاتورة بنجاح</h3>
-                <div className="bg-black/40 p-4 rounded-2xl border border-white/5">
-                  <p className="text-gray-400 text-sm mb-1">{t('addInvoice.ticketNumber')}</p>
-                  <p className="text-5xl font-mono font-black text-orange-500">{successInfo.invoiceNumber}</p>
-                </div>
-             </div>
-             <div className="pt-2">
-                <button 
-                  onClick={() => setSuccessInfo(null)} 
-                  className="w-full bg-orange-600 hover:bg-orange-500 text-white font-black py-4 rounded-2xl transition-all shadow-lg active:scale-95 flex items-center justify-center"
-                  title="إغلاق ومتابعة"
-                >
-                  <X size={24} />
-                </button>
-             </div>
           </div>
         </div>
       )}
@@ -1053,21 +1021,39 @@ export default function DeviceEntry({ onBack, user }: { onBack: () => void, user
                        />
                     </div>
 
-                    <div className="flex items-center gap-3 lg:col-span-2">
+                    <div className="flex items-center gap-3 md:col-span-2 lg:col-span-2">
                        <label className="text-xs text-gray-500 uppercase font-black tracking-widest text-right w-20 shrink-0">شكوى العميل *</label>
-                       <input 
-                         value={currentDevice.faultType || ''}
-                         onChange={(e) => setCurrentDevice({...currentDevice, faultType: e.target.value })}
-                         onFocus={(e) => {
-                            e.target.select();
-                            e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                         }}
-                         className="w-full bg-black border border-white/10 rounded-xl px-3 py-2 focus:border-orange-500 outline-none text-sm text-white text-right flex-1"
-                         placeholder="صيانة..."
-                       />
+                       <div className="flex items-center flex-1 min-w-0 bg-black border border-white/10 rounded-xl overflow-hidden focus-within:border-orange-500 transition-colors">
+                         <input 
+                           value={currentDevice.faultType || ''}
+                           onChange={(e) => setCurrentDevice({...currentDevice, faultType: e.target.value })}
+                           onFocus={(e) => {
+                              e.target.select();
+                              e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                           }}
+                           className="w-full bg-transparent px-3 py-2 outline-none text-sm text-white text-right flex-1 min-w-0"
+                           placeholder="صيانة..."
+                         />
+                         <label
+                           className={`flex items-center gap-1.5 px-2.5 py-2 border-r border-white/10 text-xs font-bold cursor-pointer select-none transition-colors shrink-0 ${
+                             currentDevice.isReturnPending
+                               ? 'bg-amber-500/20 text-amber-300'
+                               : 'bg-white/[0.03] text-gray-300 hover:bg-white/[0.06]'
+                           }`}
+                           title="تمييز الجهاز كمرتجع محتمل ليتم فحصه واعتماده من المهندس لاحقاً"
+                         >
+                           <input
+                             type="checkbox"
+                             checked={!!currentDevice.isReturnPending}
+                             onChange={(e) => setCurrentDevice({ ...currentDevice, isReturnPending: e.target.checked })}
+                             className="w-3.5 h-3.5 rounded accent-amber-500 cursor-pointer shrink-0"
+                           />
+                           <span className="whitespace-nowrap">مرتجع</span>
+                         </label>
+                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 lg:col-span-2">
+                    <div className="flex items-center gap-3 md:col-span-2 lg:col-span-1">
                        <label className="text-xs text-gray-500 uppercase font-black tracking-widest text-right w-20 shrink-0">تفاصيل</label>
                        <input 
                          value={currentDevice.deviceNotes || ''}
@@ -1076,29 +1062,10 @@ export default function DeviceEntry({ onBack, user }: { onBack: () => void, user
                             e.target.select();
                             e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
                          }}
-                         className="w-full bg-black border border-white/10 rounded-xl px-3 py-2 focus:border-orange-500 outline-none text-sm text-white text-right flex-1"
+                         className="w-full bg-black border border-white/10 rounded-xl px-3 py-2 focus:border-orange-500 outline-none text-sm text-white text-right flex-1 min-w-0"
                          placeholder="مثال: ريموت كنترول، كابل طاقة، خدوش في الشاشة"
                        />
                      </div>
-
-                    <div className="flex items-center justify-start lg:col-span-1">
-                      <label
-                        className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer select-none transition-all w-full ${
-                          currentDevice.isReturnPending
-                            ? 'bg-amber-500/15 border-amber-500/60 text-amber-300 shadow-sm'
-                            : 'bg-black/40 border-white/10 text-gray-300 hover:border-white/25'
-                        }`}
-                        title="تمييز الجهاز كمرتجع محتمل ليتم فحصه واعتماده من المهندس لاحقاً"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={!!currentDevice.isReturnPending}
-                          onChange={(e) => setCurrentDevice({ ...currentDevice, isReturnPending: e.target.checked })}
-                          className="w-4 h-4 rounded accent-amber-500 cursor-pointer shrink-0"
-                        />
-                        <span className="whitespace-nowrap">مرتجع صيانة (تحت المراجعة)</span>
-                      </label>
-                    </div>
 
                     <div className="col-span-1 md:col-span-2 lg:col-span-3 flex flex-row justify-end gap-3 mt-2 border-t border-white/5 pt-3">
                        <button

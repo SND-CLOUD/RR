@@ -42,8 +42,6 @@ export default function InvoicesHub({
   const { hasPermission } = usePermissions(user);
 
   const canViewInvoices = user?.role === 'admin' || user?.isPrimary || hasPermission('invoices', 'view');
-  const canViewInventory = user?.role === 'admin' || user?.isPrimary || hasPermission('inventory', 'view');
-  const canAccessOtherServices = canViewInvoices || canViewInventory;
 
   // Lightweight toggles: OFF by default so opening the page executes zero DB queries
   const [showOtherServices, setShowOtherServices] = useState<boolean>(Boolean(initialState?.showOtherServices));
@@ -155,36 +153,34 @@ export default function InvoicesHub({
 
           {/* Vertical Control Toggles (Top-Left) */}
           <div className="flex flex-col gap-1.5 shrink-0 min-w-[138px]">
-            {canAccessOtherServices && (
-              <button
-                type="button"
-                onClick={() => setShowOtherServices(prev => !prev)}
-                aria-pressed={showOtherServices}
-                className={`flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-xl border transition-all text-xs font-bold whitespace-nowrap cursor-pointer ${
+            <button
+              type="button"
+              onClick={() => setShowOtherServices(prev => !prev)}
+              aria-pressed={showOtherServices}
+              className={`flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-xl border transition-all text-xs font-bold whitespace-nowrap cursor-pointer ${
+                showOtherServices
+                  ? 'bg-indigo-500/12 dark:bg-indigo-500/15 border-indigo-500/40 text-indigo-700 dark:text-indigo-300 shadow-sm'
+                  : 'bg-slate-50 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-300'
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <Layers size={14} className={showOtherServices ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-gray-400'} />
+                <span>خدمات أخرى</span>
+              </span>
+              <span
+                className={`w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors ${
                   showOtherServices
-                    ? 'bg-indigo-500/12 dark:bg-indigo-500/15 border-indigo-500/40 text-indigo-700 dark:text-indigo-300 shadow-sm'
-                    : 'bg-slate-50 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-300'
+                    ? 'bg-indigo-600 border-indigo-600 text-white'
+                    : 'border-slate-300 dark:border-gray-600 bg-white dark:bg-[#1c1c1c]'
                 }`}
               >
-                <span className="flex items-center gap-1.5">
-                  <Layers size={14} className={showOtherServices ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-gray-400'} />
-                  <span>خدمات أخرى</span>
-                </span>
-                <span
-                  className={`w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors ${
-                    showOtherServices
-                      ? 'bg-indigo-600 border-indigo-600 text-white'
-                      : 'border-slate-300 dark:border-gray-600 bg-white dark:bg-[#1c1c1c]'
-                  }`}
-                >
-                  {showOtherServices && (
-                    <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 fill-none stroke-current stroke-[2.2]">
-                      <path d="M2.5 6.2L5 8.7L9.5 3.5" />
-                    </svg>
-                  )}
-                </span>
-              </button>
-            )}
+                {showOtherServices && (
+                  <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 fill-none stroke-current stroke-[2.2]">
+                    <path d="M2.5 6.2L5 8.7L9.5 3.5" />
+                  </svg>
+                )}
+              </span>
+            </button>
 
             {canViewInvoices && (
               <button
@@ -224,59 +220,57 @@ export default function InvoicesHub({
           <div ref={dropdownsContainerRef} className="space-y-4">
             <div className="flex flex-wrap items-center gap-2.5">
               {/* Compact Button 1: Section 1 (دخول / خروج أجهزة) */}
-              {canViewInventory && (
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setOpenDropdown(prev => (prev === 'devices' ? null : 'devices'))}
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
-                      openDropdown === 'devices'
-                        ? 'bg-orange-600 text-white border-orange-500 shadow-md theme-preserve-white'
-                        : 'bg-orange-600/10 hover:bg-orange-600/15 text-orange-700 dark:text-orange-400 border-orange-500/25'
-                    }`}
-                  >
-                    <ArrowDownToLine size={15} />
-                    <span>فواتير الصيانة (دخول / خروج)</span>
-                    <ChevronDown size={14} className={`transition-transform ${openDropdown === 'devices' ? 'rotate-180' : ''}`} />
-                  </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setOpenDropdown(prev => (prev === 'devices' ? null : 'devices'))}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                    openDropdown === 'devices'
+                      ? 'bg-orange-600 text-white border-orange-500 shadow-md theme-preserve-white'
+                      : 'bg-orange-600/10 hover:bg-orange-600/15 text-orange-700 dark:text-orange-400 border-orange-500/25'
+                  }`}
+                >
+                  <ArrowDownToLine size={15} />
+                  <span>فواتير الصيانة (دخول / خروج)</span>
+                  <ChevronDown size={14} className={`transition-transform ${openDropdown === 'devices' ? 'rotate-180' : ''}`} />
+                </button>
 
-                  {openDropdown === 'devices' && (
-                    <div className="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-[#181818] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl p-1.5 z-50 space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpenDropdown(null);
-                          onOpenDeviceIntake();
-                        }}
-                        className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl hover:bg-orange-500/10 text-slate-800 dark:text-white transition-colors text-xs font-bold cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2">
-                          <ArrowDownToLine size={15} className="text-orange-500" />
-                          <span>دخول أجهزة</span>
-                        </span>
-                        <ArrowLeft size={14} className="text-slate-400" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpenDropdown(null);
-                          onOpenDeviceExit();
-                        }}
-                        className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl hover:bg-emerald-500/10 text-slate-800 dark:text-white transition-colors text-xs font-bold cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2">
-                          <ArrowUpFromLine size={15} className="text-emerald-500" />
-                          <span>خروج أجهزة</span>
-                        </span>
-                        <ArrowLeft size={14} className="text-slate-400" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
+                {openDropdown === 'devices' && (
+                  <div className="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-[#181818] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl p-1.5 z-50 space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenDropdown(null);
+                        onOpenDeviceIntake();
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl hover:bg-orange-500/10 text-slate-800 dark:text-white transition-colors text-xs font-bold cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <ArrowDownToLine size={15} className="text-orange-500" />
+                        <span>دخول أجهزة</span>
+                      </span>
+                      <ArrowLeft size={14} className="text-slate-400" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenDropdown(null);
+                        onOpenDeviceExit();
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl hover:bg-emerald-500/10 text-slate-800 dark:text-white transition-colors text-xs font-bold cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <ArrowUpFromLine size={15} className="text-emerald-500" />
+                        <span>خروج أجهزة</span>
+                      </span>
+                      <ArrowLeft size={14} className="text-slate-400" />
+                    </button>
+                  </div>
+                )}
+              </div>
 
               {/* Compact Button 2: Section 2 (خدمات أخرى) when showOtherServices is enabled */}
-              {showOtherServices && canAccessOtherServices && (
+              {showOtherServices && (
                 <div className="relative">
                   <button
                     type="button"
@@ -330,39 +324,37 @@ export default function InvoicesHub({
           /* TREE MODE (Default Light Open + Optional Section 2): Zero DB data loaded */
           <div className="space-y-3">
             {/* Section 1: Automatic Workshop Entry & Exit */}
-            {canViewInventory && (
-              <div className="space-y-3">
-                <div className="px-1 text-[11px] font-bold text-slate-400 dark:text-gray-400 text-right">
-                  فواتير الصيانة والإجراءات الأساسية
-                </div>
-
-                {/* 1. دخول أجهزة (Primary Accent Row like Receipt in Vault) */}
-                <button
-                  type="button"
-                  onClick={onOpenDeviceIntake}
-                  className="w-full flex items-center justify-between p-3.5 px-5 bg-orange-600 hover:bg-orange-500 text-white rounded-2xl shadow-lg shadow-orange-950/20 transition-all active:scale-[0.99] cursor-pointer theme-preserve-white"
-                >
-                  <div className="flex items-center gap-3">
-                    <ArrowDownToLine size={19} className="text-white" />
-                    <span className="text-xs sm:text-sm font-black leading-none">دخول أجهزة</span>
-                  </div>
-                  <span className="text-[10px] font-bold text-white/90">استلام</span>
-                </button>
-
-                {/* 2. خروج أجهزة */}
-                <button
-                  type="button"
-                  onClick={onOpenDeviceExit}
-                  className="w-full flex items-center justify-between p-3.5 px-5 bg-slate-50 hover:bg-slate-100 dark:bg-[#181818] dark:hover:bg-[#202020] border border-slate-200 dark:border-white/5 rounded-2xl transition-all active:scale-[0.99] cursor-pointer"
-                >
-                  <div className="flex items-center gap-3">
-                    <ArrowUpFromLine size={19} className="text-emerald-600 dark:text-emerald-400" />
-                    <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-gray-200 leading-none">خروج أجهزة</span>
-                  </div>
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-gray-500">تسليم</span>
-                </button>
+            <div className="space-y-3">
+              <div className="px-1 text-[11px] font-bold text-slate-400 dark:text-gray-400 text-right">
+                فواتير الصيانة والإجراءات الأساسية
               </div>
-            )}
+
+              {/* 1. دخول أجهزة (Primary Accent Row like Receipt in Vault) */}
+              <button
+                type="button"
+                onClick={onOpenDeviceIntake}
+                className="w-full flex items-center justify-between p-3.5 px-5 bg-orange-600 hover:bg-orange-500 text-white rounded-2xl shadow-lg shadow-orange-950/20 transition-all active:scale-[0.99] cursor-pointer theme-preserve-white"
+              >
+                <div className="flex items-center gap-3">
+                  <ArrowDownToLine size={19} className="text-white" />
+                  <span className="text-xs sm:text-sm font-black leading-none">دخول أجهزة</span>
+                </div>
+                <span className="text-[10px] font-bold text-white/90">استلام</span>
+              </button>
+
+              {/* 2. خروج أجهزة */}
+              <button
+                type="button"
+                onClick={onOpenDeviceExit}
+                className="w-full flex items-center justify-between p-3.5 px-5 bg-slate-50 hover:bg-slate-100 dark:bg-[#181818] dark:hover:bg-[#202020] border border-slate-200 dark:border-white/5 rounded-2xl transition-all active:scale-[0.99] cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <ArrowUpFromLine size={19} className="text-emerald-600 dark:text-emerald-400" />
+                  <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-gray-200 leading-none">خروج أجهزة</span>
+                </div>
+                <span className="text-[10px] font-bold text-slate-500 dark:text-gray-500">تسليم</span>
+              </button>
+            </div>
 
             {/* Divider 1: marks end of Section 1 and dynamically titles Section 2 when opened */}
             <div className="flex items-center gap-3 py-1">
@@ -378,7 +370,7 @@ export default function InvoicesHub({
             </div>
 
             {/* Section 2: Other Services Invoices (External opening to keep page ultra-light) */}
-            {showOtherServices && canAccessOtherServices && (
+            {showOtherServices && (
               <div className="space-y-2.5">
                 {otherServicesList.map(item => (
                   <button

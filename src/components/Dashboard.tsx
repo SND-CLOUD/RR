@@ -1176,8 +1176,8 @@ export default function Dashboard({
 
           const st = String(data.status || '').toLowerCase().trim();
 
-          // 1. Inspection: 10, new, 20, 25, 21, 22, testing, inspected
-          if (['10', 'new', '20', '25', '21', '22', 'testing', 'inspected'].includes(st)) {
+          // 1. Inspection: 20 and 22 only
+          if (['20', '22'].includes(st)) {
             inspection += qty;
           }
           // 2. Awaiting Approval & Parts: 30, awaiting_approval, 35, awaiting_parts

@@ -2,13 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { FilePlus, FileOutput, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { User, InvoiceItem, isShopMaintenanceItem, isPurchaseInvoice, isSaleInvoice } from '../../types';
-import { usePermissions } from '../../hooks/usePermissions';
 import DeviceEntry from './DeviceEntry';
 import DeviceExit from './DeviceExit';
 import { motion } from 'motion/react';
 import { collection, query, onSnapshot } from '../../firebase';
 import { db } from '../../firebase';
-import { CircleDollarSign } from 'lucide-react'; // For the fallback icon
 import { parseDate } from '../../lib/dateUtils';
 
 interface EntryExitProps {
@@ -20,26 +18,6 @@ interface EntryExitProps {
 
 export default function EntryExit({ user, onBack, view, setView }: EntryExitProps) {
   const { t, i18n } = useTranslation();
-  const { hasPermission, canAdd, canEdit } = usePermissions(user, 'inventory');
-
-  if (!hasPermission('view')) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full p-8 text-center space-y-4">
-        <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center text-red-500">
-          <CircleDollarSign size={32} />
-        </div>
-        <h2 className="text-xl font-bold text-white">عذراً، ليس لديك صلاحية الوصول</h2>
-        <p className="text-gray-400 max-w-md">يرجى التواصل مع المسؤول للحصول على الصلاحيات اللازمة للوصول لهذا القسم.</p>
-        <button 
-          onClick={onBack} 
-          className="p-2.5 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white rounded-xl transition-all border border-white/5"
-          title="العودة للرئيسية"
-        >
-          <ArrowRight size={20} />
-        </button>
-      </div>
-    );
-  }
   const [todayEntryCount, setTodayEntryCount] = useState(0);
   const [todayExitCount, setTodayExitCount] = useState(0);
 
@@ -184,7 +162,7 @@ export default function EntryExit({ user, onBack, view, setView }: EntryExitProp
       icon: FilePlus, 
       color: 'text-blue-600', 
       bg: 'bg-blue-500/10',
-      allowed: canAdd
+      allowed: true
     },
     { 
       id: 'exit', 
@@ -193,7 +171,7 @@ export default function EntryExit({ user, onBack, view, setView }: EntryExitProp
       icon: FileOutput, 
       color: 'text-emerald-600', 
       bg: 'bg-emerald-500/10',
-      allowed: canEdit
+      allowed: true
     }
   ].filter(c => c.allowed);
 
